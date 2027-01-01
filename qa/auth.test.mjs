@@ -9,15 +9,15 @@ const invitation = () => randomBytes(32).toString('base64url')
 const owner = invitation(), guest = invitation()
 const bearer = code => hash(code, 'base64url')
 const digests = {owner:hash(bearer(owner), 'hex'), guest:hash(bearer(guest), 'hex')}
-const target = new URL('../server/access.json', import.meta.url).href
+const target = new URL('../.server-build/server/access.json', import.meta.url).href
 const hook = registerHooks({
   load(url, context, next) {
     if (url === target) return {format:'json', shortCircuit:true, source:JSON.stringify(digests)}
     return next(url, context)
   }
 })
-const {default: session} = await import('../api/session.ts')
-const {requireStudio, readSession} = await import('../server/auth.ts')
+const {default: session} = await import('../.server-build/api/session.js')
+const {requireStudio, readSession} = await import('../.server-build/server/auth.js')
 hook.deregister()
 
 const origin = 'https://private.example'

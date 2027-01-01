@@ -7,3 +7,4 @@ public/segment/
 node_modules/
 dist/
 *.log
+.server-build/

@@ -1,7 +1,7 @@
 import {stat} from 'node:fs/promises'
-import {configured} from '../server/auth.ts'
-import {healthy} from '../server/database.ts'
-import {scenes} from '../lib/scenes.ts'
+import {configured} from '../server/auth.js'
+import {healthy} from '../server/database.js'
+import {scenes} from '../lib/scenes.js'
 let check:Promise<boolean|null>|undefined
 let expires=0
 async function model(key:string) {

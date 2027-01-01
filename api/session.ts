@@ -1,6 +1,6 @@
 import {
   beginSession, checkRequest, configured, endSession, privateJSON, readSession
-} from '../server/auth.ts'
+} from '../server/auth.js'
 
 // Only a short access code or a sign-out flag belongs on this route.
 async function parseBody(request: Request): Promise<Record<string, unknown> | null> {

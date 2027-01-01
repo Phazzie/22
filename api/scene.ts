@@ -1,6 +1,6 @@
-import {readSession,privateJSON} from '../server/auth.ts'
-import {vault} from '../server/vault.ts'
-import {scenes} from '../lib/scenes.ts'
+import {readSession,privateJSON} from '../server/auth.js'
+import {vault} from '../server/vault.js'
+import {scenes} from '../lib/scenes.js'
 
 export default {
   async fetch(request:Request) {

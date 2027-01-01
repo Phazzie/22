@@ -34,7 +34,7 @@ export default function Globe({scene, hour, paused, go, openPhoto, saved}: Props
     const step = (t:number) => {
       if (t - last > 40 || !raf) {
         last = t
-        drawGlobe(node, plate, hour, t / 1000, reduce ? 0 : Math.max(0, (motion.current - t) / 1250))
+        drawGlobe(node, plate, hour, t / 1000, reduce ? 0 : Math.max(0, (motion.current - t) / 1250), 1, 0, 0, false, scene === 0)
       }
       if (!paused && !reduce && !document.hidden && plate) raf = requestAnimationFrame(step)
     }

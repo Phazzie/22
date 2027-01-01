@@ -136,9 +136,9 @@ function celestial(c:Ctx,hour:number) {
     c.restore();
   }
 }
-function glass(c:Ctx,hour:number) {
+function glass(c:Ctx,hour:number,showSky:boolean) {
   c.save(); sphere(c);
-  celestial(c,hour);
+  if(showSky) celestial(c,hour);
   // Fresnel edging and internal reflections are kept at the periphery.
   oval(c,X,Y,R,R,radial(c,X,Y,R,[
     [0,'#00000000'],[.63,'#0a1b3100'],[.83,'#12213919'],[.91,'#0d1d3038'],
@@ -273,7 +273,7 @@ function snowfall(c:Ctx,phase:number,motion:number) {
 
 interface Stage { layer:HTMLCanvasElement; src:string; photo:Photo; key:string }
 const stages = new WeakMap<HTMLCanvasElement, Stage>();
-function prepare(layer:HTMLCanvasElement, photo:Photo,hour:number,zoom:number,panX:number,panY:number,finished:boolean) {
+function prepare(layer:HTMLCanvasElement, photo:Photo,hour:number,zoom:number,panX:number,panY:number,finished:boolean,showSky:boolean) {
   const c=layer.getContext('2d');
   if(!c)return;
   reset(c,layer,1000,1100);
@@ -302,22 +302,22 @@ function prepare(layer:HTMLCanvasElement, photo:Photo,hour:number,zoom:number,pa
       c.restore();
     }
   }
-  glass(c,hour);
+  glass(c,hour,showSky);
   c.restore();
 }
 
 /** Draw a frame, with elapsed seconds for phase and shake strength in [0,1]. */
-export function drawGlobe(canvas:HTMLCanvasElement,photo:Photo,hour:number,phase:number,motion:number,zoom=1,panX=0,panY=0,finished=false):void {
+export function drawGlobe(canvas:HTMLCanvasElement,photo:Photo,hour:number,phase:number,motion:number,zoom=1,panX=0,panY=0,finished=false,showSky=true):void {
   const c=canvas.getContext('2d');
   if(!c||!canvas.width||!canvas.height)return;
-  const key=[canvas.width,canvas.height,hour,zoom,panX,panY,finished,photo?.width].join('/');
+  const key=[canvas.width,canvas.height,hour,zoom,panX,panY,finished,showSky,photo?.width].join('/');
   let stage=stages.get(canvas);
   const src=photo&&'src' in photo?(photo.currentSrc||photo.src):'';
   if(!stage||stage.key!==key||photo!==stage.photo||src!==stage.src) {
     const layer=stage?.layer || document.createElement('canvas');
     if(layer.width!==canvas.width)layer.width=canvas.width;
     if(layer.height!==canvas.height)layer.height=canvas.height;
-    prepare(layer,photo,wrap(hour,24),zoom,panX,panY,finished);
+    prepare(layer,photo,wrap(hour,24),zoom,panX,panY,finished,showSky);
     stage={layer,photo,src,key};
     stages.set(canvas,stage);
   }

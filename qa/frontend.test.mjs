@@ -21,15 +21,15 @@ const digest = code => hash(hash(code,'base64url'),'hex')
 async function runLocal(t) {
   const guest = key(), owner = key()
   const fixture = {guest:digest(guest), owner:digest(owner)}
-  const access = new URL('../server/access.json', import.meta.url).href
+  const access = new URL('../.server-build/server/access.json', import.meta.url).href
   const hooks = registerHooks({
     load(url, context, next) {
       if (url === access) return {format:'json', shortCircuit:true, source:JSON.stringify(fixture)}
       return next(url, context)
     }
   })
-  const {default:session} = await import('../api/session.ts')
-  const {requireStudio, readSession, privateJSON} = await import('../server/auth.ts')
+  const {default:session} = await import('../.server-build/api/session.js')
+  const {requireStudio, readSession, privateJSON} = await import('../.server-build/server/auth.js')
   hooks.deregister()
   const app = await build({logLevel:'error',build:{write:false,copyPublicDir:false}})
   const files = new Map(app.output.map(file => ['/'+file.fileName, file.code || file.source]))
@@ -83,7 +83,7 @@ async function runLocal(t) {
     state.jobs.push(job)
     if (state.mode==='failed') return privateJSON({error:'Photo service declined.'},422)
     if (state.mode==='dropped') return null
-    return privateJSON(state.mode==='done' ? {id:job.id,data:state.result} : {id:job.id,state:'pending'})
+    return state.mode==='done' ? privateJSON({id:job.id,data:state.result}) : privateJSON({id:job.id,state:'pending'},202)
   }
   const server = createServer(async (req,res)=>{
     try {
@@ -200,6 +200,8 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await tap('Set the hour')
   await fit('Review')
   await shot('review')
+  const action=await btn('Generate photo').boundingBox()
+  assert.ok(action.y+action.height<=568, 'First review action should fit a 320x568 screen')
   const first=await page.getByAltText('Original photo').getAttribute('src')
   assert.deepEqual(await page.getByAltText('Original photo').evaluate(img=>[img.naturalWidth,img.naturalHeight]),[512,1024])
   await tap('Save for reuse')
@@ -289,6 +291,14 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   assert.ok(caches.flat().includes('/icon-192.png'))
   assert.ok(!caches.flat().some(path=>path.startsWith('/api')||path.startsWith('/sets')))
   await close()
+  state.mode='pending'
+  await tap('Set the hour')
+  await tap('Generate photo')
+  await page.getByText(/Creating portrait/).waitFor()
+  state.jobs.at(-1).state='done'
+  await page.waitForFunction(()=>document.querySelectorAll('.thumbs img[alt$="AI portrait"]').length===2,undefined,{timeout:15000})
+  assert.equal(state.calls.length,4)
+  await close()
   state.expire=true
   await tap('Studio settings')
   await page.getByLabel('Access code').waitFor()
@@ -315,5 +325,17 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await context.setOffline(false)
   await page.getByText('Try again').click()
   await page.getByLabel('Access code').waitFor()
+  await page.addInitScript(()=>{
+    const query=window.matchMedia.bind(window)
+    window.matchMedia=media=>media==='(display-mode: standalone)' ? {matches:true} : query(media)
+  })
+  await page.goto(state.base+'/?launch=1#invite='+state.guest)
+  await btn('Mean Girls').waitFor()
+  await tap('Studio settings')
+  await page.getByText('22:22 is installed').waitFor()
+  await close()
+  await tap('Saved')
+  await page.getByAltText('Saved photo').waitFor()
+  assert.equal(await portrait.count(),2)
   assert.deepEqual(errors,[])
 })

@@ -1,0 +1,296 @@
+// Offline integration. Use real HTTP handlers, cookie verification, vault,
+// provider adapter and Postgres RPC. Replace credentials before importing them.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createCipheriv, createHash, randomBytes, randomUUID} from 'node:crypto'
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {registerHooks} from 'node:module'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {PGlite} from '@electric-sql/pglite'
+import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto'
+
+const origin = 'https://studio.invalid'
+const rpcURL = 'https://database.invalid/rest/v1/rpc/'
+const access = {}, wraps = {}, invites = {}, proofs = {}
+const plateKey = randomBytes(32)
+const hash = text => createHash('sha256').update(text).digest()
+for (const role of ['guest', 'owner']) {
+  invites[role] = randomBytes(32).toString('base64url')
+  const cookie = hash(invites[role]).toString('base64url')
+  access[role] = hash(cookie).toString('hex')
+  const secret = randomBytes(32)
+  proofs[role] = secret.toString('base64url')
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', hash('22:22/v1/wrap/' + cookie), iv)
+  cipher.setAAD(Buffer.from(role))
+  wraps[role] = Buffer.concat([iv,cipher.update(Buffer.concat([plateKey,secret])),
+    cipher.final(),cipher.getAuthTag()]).toString('base64')
+}
+const relative = name => new URL('../' + name, import.meta.url)
+const config = new Map([[relative('.server-build/server/access.json').href,access], [relative('.server-build/server/wraps.json').href,wraps]])
+const hooks = registerHooks({
+  resolve(name,ctx,next) {
+    if (name.startsWith('./') && ctx.parentURL) {
+      const url = new URL(name,ctx.parentURL).href
+      if (config.has(url)) return {url,shortCircuit:true,format:'json'}
+    }
+    return next(name,ctx)
+  },
+  load(url,ctx,next) {
+    if (config.has(url)) return {format:'json',shortCircuit:true,source:JSON.stringify(config.get(url))}
+    const result = next(url,ctx)
+    if (url !== relative('.server-build/server/database.js').href) return result
+    const source = Buffer.from(result.source).toString()
+      .replace(/^const endpoint\s*=.*$/m, "const endpoint = '" + rpcURL + "'")
+      .replace(/^const publishable\s*=.*$/m, "const publishable = 'test-project'")
+    return {...result,source}
+  }
+})
+const {handle} = await import('../.server-build/api/studio.js')
+const {default:session} = await import('../.server-build/api/session.js')
+const {default:scene} = await import('../.server-build/api/scene.js')
+const {seal} = await import('../.server-build/server/vault.js')
+hooks.deregister()
+
+// Solid blue WebP scene and three different solid gray JPEG dimensions.
+const plate = Buffer.from('UklGRkYAAABXRUJQVlA4IDoAAACQAwCdASpAAEAAPpFIoEwlpCMiIggAsBIJaQAAGHupqAK8QtyAAP7xTa/VpNIvP960XTPdeIYQAAAA','base64')
+function gray(width, height) {
+  const dims = Buffer.alloc(4)
+  dims.writeUInt16BE(height,0)
+  dims.writeUInt16BE(width,2)
+  const table = '00'.repeat(16)
+  const raw = 'ffd8ffe000104a46494600010100000100010000ffdb004300' +
+    '030202020202030202020303030304060404040404080606050609080a0a090809090a0c0f0c0a0b0e0b09090d110d0e0f101011100a0c12131210130f101010' +
+    'ffc0000b08' + dims.toString('hex') + '01011100ffc400140001' + table + 'ffc400141001' + table +
+    'ffda0008010100003f00' + '00'.repeat(width*height/256) + 'ffd9'
+  return Buffer.from(raw,'hex').toString('base64')
+}
+const prefix = 'data:image/jpeg;base64,'
+const photos = [prefix+gray(768,1024),prefix+gray(1024,512)]
+const output = gray(1024,1024)
+const success = () => Response.json({
+  data:[{b64_json:output}],
+  usage:{input_tokens:2400,input_tokens_details:{text_tokens:300,image_tokens:2100},output_tokens:1000}
+})
+const edit = () => ({action:'generate',id:randomUUID(),confirmed:true,candid:false,scene:29,minute:1342,photos})
+
+async function signIn(role) {
+  const res = await session.fetch(new Request(origin+'/api/session',{
+    method:'POST',headers:{origin,'x-studio':'22','content-type':'application/json'},
+    body:JSON.stringify({invite:invites[role]})
+  }))
+  assert.equal(res.status,200)
+  const {scope,admin} = await res.json()
+  assert.equal(admin,role==='owner')
+  return {origin,'x-studio':'22','content-type':'application/json','x-studio-scope':scope,
+    cookie:res.headers.get('set-cookie').split(';')[0]}
+}
+
+test('private portrait workflow through the HTTP handlers and Postgres', async t => {
+  const db = new PGlite({extensions:{pgcrypto}})
+  t.after(async()=>{await db.close()})
+  await db.exec('create role anon; create role authenticated; create role service_role;')
+  await db.exec(await readFile(relative('db/studio.sql'),'utf8'))
+  await t.test('executes the rollback suite on a fresh database', async()=>{
+    await db.exec(await readFile(relative('qa/database.sql'),'utf8'))
+    assert.equal((await db.query('select 1 from studio.roles')).rows.length,0)
+    assert.equal((await db.query('select 1 from studio.jobs')).rows.length,0)
+  })
+  for (const role of ['guest','owner']) {
+    await db.query('insert into studio.roles(proof_hash,role) values ($1,$2)',[hash(proofs[role]).toString('hex'),role])
+  }
+
+  // All paths in the production vault point to temporary, test-only encrypted files.
+  const root = process.cwd()
+  const scratch = await mkdtemp(join(tmpdir(),'studio22-'))
+  t.after(async()=>{process.chdir(root);await rm(scratch,{force:true,recursive:true});delete process.env.OPENAI_API_KEY})
+  process.chdir(scratch)
+  await mkdir('plates')
+  await writeFile('plates/29.bin',seal(plate,plateKey,'scene/29'))
+  process.env.OPENAI_API_KEY = 'test-provider'
+  const guest = await signIn('guest')
+  const owner = await signIn('owner')
+  const pending = []
+  const edits = []
+  const writes = []
+  const unexpected = []
+  let provider = success
+  let loseReply = ''
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if (url==='https://api.openai.com/v1/images/edits' && options.headers.Authorization==='Bearer test-provider') {
+      edits.push(JSON.parse(options.body))
+      return provider()
+    }
+    if (url===rpcURL+'studio22' && options.headers.apikey==='test-project') {
+      const {proof,op,args} = JSON.parse(options.body)
+      const result = await db.transaction(async tx=>{
+        await tx.exec('set local role anon')
+        const query = await tx.query('select public.studio22($1,$2,$3::jsonb) as response',
+          [proof,op,JSON.stringify(args)])
+        return query.rows[0].response
+      })
+      if (op==='finish') writes.push(args)
+      if (op===loseReply) {loseReply='';throw new Error('Lost acknowledgment after the database commit')}
+      return Response.json(result)
+    }
+    unexpected.push(new URL(url).pathname)
+    throw new Error('External networking disabled')
+  })
+  const send = async (headers, body, expected=200, suffix='')=>{
+    const res = await handle(new Request(origin+'/api/studio'+suffix,{
+      method:body?'POST':'GET',headers,body:body&&JSON.stringify(body)
+    }),job=>pending.push(job))
+    const data = await res.json()
+    assert.equal(res.status,expected,data.error)
+    assert.match(res.headers.get('cache-control'),/no-store/)
+    return data
+  }
+  const status = headers => send(headers)
+  const retrieve = (headers,id,code=200) => send(headers,null,code,'?id='+id)
+  const settle = () => Promise.all(pending.splice(0))
+  const reset = async()=>{
+    await settle()
+    await db.exec('truncate studio.jobs; update studio.budget set cap=200,paused=false')
+    provider = success
+    loseReply = ''
+    edits.length = writes.length = 0
+  }
+
+  await t.test('both roles open the same authenticated scene. Anonymous requests and unavailable scenes fail',async()=>{
+    for (const headers of [guest,owner]) {
+      const res = await scene.fetch(new Request(origin+'/sets/29.webp',{headers}))
+      assert.equal(res.status,200)
+      assert.deepEqual(Buffer.from(await res.arrayBuffer()),plate)
+      assert.match(res.headers.get('cache-control'),/private, no-store/)
+    }
+    assert.equal((await scene.fetch(new Request(origin+'/sets/29.webp'))).status,401)
+    assert.equal((await scene.fetch(new Request(origin+'/sets/99.webp',{headers:guest}))).status,404)
+    await send(guest,{...edit(),scene:30},503)
+    await send(guest,{...edit(),confirmed:false},400)
+    await send(guest,{...edit(),photos:[photos[0],photos[0]]},400)
+    await send(guest,{...edit(),photos:['data:image/jpeg;base64,bad']},400)
+    await send({...guest,'x-studio-scope':owner['x-studio-scope']},edit(),401)
+    assert.equal((await status(owner)).available,200)
+    assert.equal(edits.length,0)
+  })
+  await t.test('duplicate taps produce one edit. A new session recovers the encrypted portrait by ID',async()=>{
+    await reset()
+    const task = edit()
+    const gate = Promise.withResolvers()
+    provider = () => gate.promise
+    try {
+      assert.deepEqual(await send(guest,task,202),{id:task.id,state:'pending'})
+      await send(guest,task,409)
+      await send(guest,edit(),409)
+      await retrieve(guest,task.id,404)
+      assert.equal((await status(guest)).jobs[0].state,'pending')
+      assert.equal((await status(owner)).available,160)
+      assert.equal(edits.length,1)
+      assert.deepEqual(edits[0].images.map(image=>image.image_url),[...photos,'data:image/webp;base64,'+plate.toString('base64')])
+      assert.match(edits[0].prompt,/Backstreet Boys/)
+      assert.match(edits[0].prompt,/Moonlight/)
+    } finally {gate.resolve(success());await settle()}
+    const fresh = await signIn('guest')
+    const view = await status(fresh)
+    assert.equal(view.available,195)
+    assert.equal(view.jobs[0].cost,5)
+    assert.equal(view.jobs[0].state,'done')
+    assert.equal(view.jobs[0].id,task.id)
+    assert.deepEqual(await retrieve(fresh,task.id),{id:task.id,data:prefix+output})
+    const row = (await db.query('select ciphertext,receipt_hash from studio.jobs where id=$1',[task.id])).rows[0]
+    assert.ok(row.ciphertext && !row.ciphertext.includes(output))
+    assert.equal(row.receipt_hash,null)
+    assert.doesNotMatch(JSON.stringify(view),/ciphertext|receipt|base64|proof/)
+    assert.deepEqual((await status(owner)).jobs,[])
+    await retrieve(owner,task.id,404)
+    await send(owner,{action:'remove',id:task.id},404)
+    await send(fresh,task,409)
+    await send(fresh,{action:'remove',id:task.id})
+    await retrieve(fresh,task.id,404)
+    await send(fresh,task,409)
+    assert.deepEqual((await status(guest)).jobs,[])
+    assert.equal((await status(owner)).available,195)
+    assert.equal(edits.length,1)
+  })
+  await t.test('only the owner controls the shared cap. One last reservation wins across both accounts',async()=>{
+    await reset()
+    const controls = {action:'controls',limit:40,paused:true}
+    await send(guest,controls,403)
+    await send(owner,{...controls,limit:201},400)
+    await send(owner,controls)
+    await send(guest,edit(),409)
+    await send(owner,{...controls,paused:false})
+    const tasks = [edit(),edit()]
+    const headers = [owner,guest]
+    const gate = Promise.withResolvers()
+    provider = () => gate.promise
+    let winner
+    try {
+      const attempts = await Promise.all(tasks.map((task,i)=>handle(new Request(origin+'/api/studio',{
+        method:'POST',headers:headers[i],body:JSON.stringify(task)
+      }),job=>pending.push(job))))
+      assert.deepEqual(attempts.map(r=>r.status).sort(),[202,402])
+      winner = attempts.findIndex(r=>r.status===202)
+      assert.equal((await status(owner)).available,0)
+      assert.equal(edits.length,1)
+    } finally {gate.resolve(success());await settle()}
+    assert.equal((await status(guest)).available,35)
+    await retrieve(headers[winner],tasks[winner].id)
+    await retrieve(headers[1-winner],tasks[winner].id,404)
+    assert.equal(edits.length,1)
+  })
+  await t.test('lost finish acknowledgment retries only settlement. The owner can recover the result',async()=>{
+    await reset()
+    loseReply='finish'
+    const task={...edit(),photos:photos.slice(0,1),candid:true}
+    await send(owner,task,202)
+    await settle()
+    assert.equal(edits.length,1)
+    assert.equal(edits[0].images.length,2)
+    assert.match(edits[0].prompt,/candid/)
+    assert.equal(writes.length,2)
+    assert.deepEqual(writes[0],writes[1])
+    assert.deepEqual(await retrieve(owner,task.id),{id:task.id,data:prefix+output})
+    await retrieve(guest,task.id,404)
+    await send(guest,{action:'remove',id:task.id},404)
+    assert.equal((await status(owner)).available,195)
+  })
+  await t.test('lost reservation acknowledgment cannot trigger a second charge, and times out to owner review',async()=>{
+    await reset()
+    const task=edit()
+    loseReply='reserve'
+    await send(guest,task,503)
+    assert.equal((await status(guest)).jobs[0].state,'pending')
+    await send(guest,task,409)
+    await db.exec("update studio.jobs set created=clock_timestamp()-interval '301 seconds'")
+    assert.equal((await status(guest)).jobs[0].state,'unknown')
+    assert.equal((await status(owner)).holds[0].id,task.id)
+    await send(guest,{action:'resolve',id:task.id},403)
+    await send(owner,{action:'resolve',id:task.id})
+    await send(guest,task,409)
+    assert.equal((await status(guest)).available,160)
+    assert.equal(edits.length,0)
+  })
+  await t.test('confirmed rejection releases the hold. Uncertain response blocks a second request',async()=>{
+    await reset()
+    provider=()=>new Response('private diagnostic',{status:429})
+    await send(guest,edit(),202)
+    await settle()
+    let account=await status(guest)
+    assert.equal(account.available,200)
+    assert.equal(account.jobs[0].state,'failed')
+    provider=()=>{throw new Error('private diagnostic')}
+    const task=edit()
+    await send(guest,task,202)
+    await settle()
+    account=await status(guest)
+    assert.equal(account.available,160)
+    assert.equal(account.jobs.find(j=>j.id===task.id).state,'unknown')
+    assert.ok(!('holds' in account))
+    assert.doesNotMatch(JSON.stringify(account),/private diagnostic/)
+    await send(guest,edit(),409)
+    assert.equal(edits.length,2)
+  })
+  assert.deepEqual(unexpected,[])
+})

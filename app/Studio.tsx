@@ -119,7 +119,7 @@ export default function Studio({scope}: {scope:string}) {
   useEffect(() => {
     if (result && panel === 'detail' && result.kind === 'result' && !globe) {
       let live = true
-      asGlobe(result.data, result.hour).then(s => { if (live) setGlobe(s) })
+      asGlobe(result.data, result.hour, result.scene).then(s => { if (live) setGlobe(s) })
         .catch(e => { if (live) handle(e) })
       return () => { live = false }
     }

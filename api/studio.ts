@@ -1,11 +1,11 @@
 import {randomBytes} from 'node:crypto'
 import {waitUntil} from '@vercel/functions'
-import {privateJSON,requireStudio} from '../server/auth.ts'
-import {rpc,StorageError} from '../server/database.ts'
-import {vault} from '../server/vault.ts'
-import {lightFor} from '../lib/studio.ts'
-import {scenes,scenePrompt} from '../lib/scenes.ts'
-import {renderPortrait,validateInputs,ProviderError,reserveCents} from '../lib/provider.ts'
+import {privateJSON,requireStudio} from '../server/auth.js'
+import {rpc,StorageError} from '../server/database.js'
+import {vault} from '../server/vault.js'
+import {lightFor} from '../lib/studio.js'
+import {scenes,scenePrompt} from '../lib/scenes.js'
+import {renderPortrait,validateInputs,ProviderError,reserveCents} from '../lib/provider.js'
 
 const validId=(s:unknown):s is string=>typeof s==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(s)
 const invalid=()=>privateJSON({error:'Check the selected photos, scene and time.'},400)

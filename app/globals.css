@@ -146,3 +146,12 @@ body:has(dialog[open]){overflow:hidden}
  .reviewPhotos button,.note,.budget,.direction,.summary{font-size:13px}
  .angles .tray{min-height:48px}
 }
+@media(max-height:660px) and (max-width:500px){
+ dialog{max-height:calc(100dvh - env(safe-area-inset-top) - 2px)}
+ .reviewPhotos img{height:14.5dvh}
+ .summary{margin-top:2px}
+ .direction{margin:0}
+ .inside{padding-bottom:calc(env(safe-area-inset-bottom) + 9px)}
+ hr{margin:8px 0}
+ .note,.budget{margin:5px 0}
+}

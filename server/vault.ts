@@ -1,7 +1,7 @@
 import {createCipheriv, createDecipheriv, createHash, randomBytes} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import wraps from './wraps.json' with {type:'json'}
-import {readSession} from './auth.ts'
+import {readSession} from './auth.js'
 
 function derive(label:string, secret:string) {
   return createHash('sha256').update('22:22/v1/'+label+'/'+secret).digest()
