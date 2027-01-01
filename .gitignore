@@ -1,0 +1,9 @@
+.env*
+.vercel/
+.studio22/
+.seam/
+public/sets/
+public/segment/
+node_modules/
+dist/
+*.log

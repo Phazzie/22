@@ -1,0 +1,319 @@
+// Run with Node 24, Playwright and local Chromium. No test server binds externally.
+// Test fixtures exist only in this process. No production credentials or photos.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire, registerHooks } from 'node:module'
+import { randomBytes, createHash } from 'node:crypto'
+import { readFileSync, existsSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { build } from 'vite'
+
+let chromium
+try { chromium = createRequire(import.meta.url)('playwright').chromium } catch {}
+const executablePath = process.env.CHROMIUM_PATH ||
+  (existsSync('/usr/lib/chromium/chromium') ? '/usr/bin/chromium' : chromium?.executablePath())
+const skip = !chromium || !executablePath || !existsSync(executablePath) ? 'Requires Playwright and Chromium' : false
+const key = () => randomBytes(32).toString('base64url')
+const hash = (s, enc) => createHash('sha256').update(s).digest(enc)
+const digest = code => hash(hash(code,'base64url'),'hex')
+
+async function runLocal(t) {
+  const guest = key(), owner = key()
+  const fixture = {guest:digest(guest), owner:digest(owner)}
+  const access = new URL('../server/access.json', import.meta.url).href
+  const hooks = registerHooks({
+    load(url, context, next) {
+      if (url === access) return {format:'json', shortCircuit:true, source:JSON.stringify(fixture)}
+      return next(url, context)
+    }
+  })
+  const {default:session} = await import('../api/session.ts')
+  const {requireStudio, readSession, privateJSON} = await import('../server/auth.ts')
+  hooks.deregister()
+  const app = await build({logLevel:'error',build:{write:false,copyPublicDir:false}})
+  const files = new Map(app.output.map(file => ['/'+file.fileName, file.code || file.source]))
+  const mime = {html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',svg:'image/svg+xml',
+    woff2:'font/woff2',webmanifest:'application/manifest+json'}
+  for (const file of ['sw.js','boot.js','favicon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','clock.woff2','manifest.webmanifest']) {
+    files.set('/'+file,readFileSync(new URL('../public/'+file,import.meta.url)))
+  }
+  const state = {guest,owner, connected:true, available:200, paused:false, expire:false, calls:[], jobs:[], mode:'done'}
+  const errors = []
+  async function handle(req) {
+    const url = new URL(req.url)
+    const path = url.pathname === '/' ? '/index.html' : url.pathname
+    if (files.has(path)) return new Response(files.get(path), {headers:{'Content-Type':mime[path.split('.').pop()]}})
+    if (path === '/api/session') return session.fetch(req)
+    if (path.startsWith('/sets/')) {
+      if (!readSession(req)) return privateJSON({},401)
+      return new Response(state.scene, {headers:{'Content-Type':'image/webp','Cache-Control':'private, no-store'}})
+    }
+    if (path !== '/api/studio') return new Response('', {status:404})
+    const profile = requireStudio(req)
+    if (profile instanceof Response) return profile
+    if (state.expire) return privateJSON({},401)
+    const jobs = state.jobs.filter(j=>j.scope===profile.scope)
+    if (req.method === 'GET') {
+      if (url.searchParams.has('id')) {
+        const item = jobs.find(j=>j.id === url.searchParams.get('id') && j.state==='done')
+        return item ? privateJSON({id:item.id,data:state.result}) : privateJSON({},404)
+      }
+      return privateJSON({jobs,admin:profile.admin,connected:state.connected,paused:state.paused,
+        price:40,limit:200,available:state.available})
+    }
+    const body = await req.json()
+    if (body.action === 'remove') {
+      state.jobs = state.jobs.filter(j=>j.id!==body.id || j.scope!==profile.scope)
+      return privateJSON({ok:true})
+    }
+    if (body.action==='controls' && profile.admin) {
+      state.paused=body.paused
+      return privateJSON({ok:true})
+    }
+    if (body.action!=='generate') return privateJSON({},400)
+    const prior=jobs.find(j=>j.id===body.id)
+    if (prior) {
+      t.diagnostic('Duplicate delivery with original UUID, reservation refused.')
+      return privateJSON({error:'Duplicate reservation.'},409)
+    }
+    state.calls.push(body)
+    const job = {id:body.id, scene:body.scene, minute:body.minute, cost:40, created:Date.now(),
+      scope:profile.scope, state:state.mode === 'dropped' ? 'pending' : state.mode}
+    state.jobs.push(job)
+    if (state.mode==='failed') return privateJSON({error:'Photo service declined.'},422)
+    if (state.mode==='dropped') return null
+    return privateJSON(state.mode==='done' ? {id:job.id,data:state.result} : {id:job.id,state:'pending'})
+  }
+  const server = createServer(async (req,res)=>{
+    try {
+      const chunks=[]
+      for await(const data of req) chunks.push(data)
+      const request = new Request(state.base+req.url, {method:req.method,headers:req.headers,
+        body:chunks.length ? Buffer.concat(chunks) : undefined})
+      const reply = await handle(request)
+      if (!reply) return res.destroy()
+      res.writeHead(reply.status, Object.fromEntries(reply.headers))
+      res.end(Buffer.from(await reply.arrayBuffer()))
+    } catch (error) { errors.push(error); res.destroy() }
+  })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>{server.close();server.closeAllConnections()})
+  state.base = 'http://127.0.0.1:'+server.address().port
+  const browser = await chromium.launch({executablePath, headless:true, args:['--disable-background-networking','--disable-component-update']})
+  t.after(()=>browser.close())
+  const context = await browser.newContext({isMobile:true,hasTouch:true,viewport:{width:320,height:568},
+    reducedMotion:'reduce',deviceScaleFactor:1})
+  const page = await context.newPage()
+  page.setDefaultTimeout(6000)
+  page.on('pageerror',e=>errors.push(e))
+  page.on('request',r=>{if(!r.url().startsWith(state.base+'/') && !/^(data|blob):/.test(r.url())) errors.push('Unexpected URL')})
+  const data = await page.evaluate(() => {
+    const make=(w,h,color,type='image/jpeg')=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=w; canvas.height=h
+      const ctx=canvas.getContext('2d')
+      ctx.fillStyle=color;ctx.fillRect(0,0,w,h)
+      ctx.fillStyle='#ffc175';ctx.fillRect(w/4,h/4,w/2,h/2)
+      return canvas.toDataURL(type)
+    }
+    return {first:make(1100,2200,'#953454'),second:make(420,310,'#125548'),
+      scene:make(800,800,'#145099','image/webp'), result:make(1024,1024,'#5d2c91')}
+  })
+  const bytes = s=>Buffer.from(s.split(',')[1],'base64')
+  state.result=data.result
+  state.scene=bytes(data.scene)
+  const upload=async (locator,second=false)=>{
+    const waiting=page.waitForEvent('filechooser')
+    await locator.click()
+    const chooser=await waiting
+    await chooser.setFiles({name:'test.jpg',mimeType:'image/jpeg',buffer:bytes(second?data.second:data.first)})
+    return chooser.element().getAttribute('capture')
+  }
+  return {state,context,page,errors,upload}
+}
+
+test('private Android workflow in Chromium with synthetic camera, scene and studio replies', {skip,timeout:120000}, async t=>{
+  const {state,context,page,errors,upload}=await runLocal(t)
+  const btn=(name,root=page)=>root.getByRole('button',{name,exact:true})
+  const dialog=page.getByRole('dialog')
+  const tap=name=>btn(name).click()
+  const close=()=>tap('Close')
+  const fit=async label=>{
+    const overflow=await page.evaluate(()=>{
+      const el=document.querySelector('dialog[open]')||document.documentElement
+      return el.scrollWidth-el.clientWidth
+    })
+    assert.ok(overflow<=1,label+' horizontal overflow '+overflow)
+  }
+  const shot=async name=>{if(process.env.FRONTEND_PROOF==='1')await page.screenshot({path:'qa/frontend-'+name+'.png'})}
+  await page.goto(state.base+'/#invite='+state.guest)
+  await btn('Put me in').waitFor()
+  assert.equal(page.url(),state.base+'/')
+  await page.evaluate(async()=>navigator.serviceWorker.ready.then(()=>true))
+  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
+  assert.equal(await page.locator('.sceneName').innerText(),'Moonlit meadow')
+  assert.equal(await page.locator('.clock').innerText(),'22:22')
+  await page.waitForFunction(()=>document.querySelector('canvas').style.opacity==='1')
+  for (const [width,height] of [[320,568],[360,640],[393,852],[412,915]]) {
+    await page.setViewportSize({width,height})
+    await fit('Home '+width)
+    const box=await page.locator('footer').boundingBox()
+    t.diagnostic('Viewport '+width+'x'+height+' footer bottom '+Math.round(box.y+box.height))
+    assert.ok(box.y+box.height<=height)
+    await shot('home-'+width)
+  }
+  await page.setViewportSize({width:320,height:568})
+  const cdp=await context.newCDPSession(page)
+  const m=await cdp.send('Page.getAppManifest')
+  assert.deepEqual(m.errors,[])
+  const manifest=JSON.parse(m.data)
+  assert.equal(manifest.display,'standalone')
+  assert.equal(manifest.start_url,'/')
+  assert.equal(manifest.scope,'/')
+  const sizes=await page.evaluate(async icons=>Promise.all(icons.map(async info=>{
+    const im=new Image();im.src=info.src;await im.decode()
+    return im.naturalWidth+'x'+im.naturalHeight
+  })),manifest.icons)
+  assert.deepEqual(sizes,manifest.icons.map(i=>i.sizes))
+  const installation=await cdp.send('Page.getInstallabilityErrors')
+  t.diagnostic('Chrome installability '+JSON.stringify(installation))
+  assert.deepEqual(installation.installabilityErrors,[])
+  await page.evaluate(()=>{
+    const event=new Event('beforeinstallprompt',{cancelable:true})
+    event.prompt=async()=>{window.dispatchEvent(new Event('appinstalled'))}
+    window.dispatchEvent(event)
+  })
+  await tap('Studio settings')
+  await fit('Install')
+  await tap('Install 22:22')
+  await page.getByText('22:22 is installed').waitFor()
+  assert.equal(await page.getByText('Owner controls').count(),0)
+  await close()
+  await tap('Browse scenes')
+  await fit('Scenes')
+  await tap('Mean Girls')
+  await tap('Sunset')
+  assert.equal(await page.locator('.clock').innerText(),'18:00')
+  assert.equal(await upload(btn('Camera')),'user')
+  await tap('Set the hour')
+  await fit('Review')
+  await shot('review')
+  const first=await page.getByAltText('Original photo').getAttribute('src')
+  assert.deepEqual(await page.getByAltText('Original photo').evaluate(img=>[img.naturalWidth,img.naturalHeight]),[512,1024])
+  await tap('Save for reuse')
+  await btn('Saved',dialog).waitFor()
+  await tap('Second photo · optional')
+  assert.equal(await upload(btn('Photo library',dialog),true),null)
+  await tap('Candid')
+  const second=await page.getByAltText('Second photo').getAttribute('src')
+  assert.equal(state.calls.length,0)
+  await btn('Generate photo').dblclick()
+  const portrait=page.getByAltText('Mean Girls AI portrait')
+  await portrait.waitFor()
+  assert.equal(state.calls.length,1)
+  const request=state.calls[0]
+  assert.equal(request.confirmed,true)
+  assert.equal(request.minute,1080)
+  assert.equal(request.scene,26)
+  assert.equal(request.candid,true)
+  assert.deepEqual(request.photos,[first,second])
+  await fit('Saved')
+  await portrait.click()
+  await fit('Detail')
+  await tap('Original')
+  assert.equal(await page.locator('.hero').getAttribute('src'),first)
+  await tap('Clean')
+  assert.equal(await page.locator('.hero').getAttribute('src'),state.result)
+  await tap('Favorite')
+  await tap('Globe')
+  assert.notEqual(await page.locator('.hero').getAttribute('src'),state.result)
+  const download=page.waitForEvent('download')
+  await tap('Download')
+  assert.equal((await download).suggestedFilename(),'22-22-globe.jpg')
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'canShare',{value:()=>true})
+    Object.defineProperty(navigator,'share',{value:async data=>{window.shared=data.files[0].name}})
+  })
+  await tap('Share')
+  assert.equal(await page.evaluate(()=>window.shared),'22-22.jpg')
+  await btn('Saved',dialog).click()
+  await tap('Favorites')
+  await portrait.waitFor()
+  await page.reload()
+  await btn('Mean Girls').waitFor()
+  assert.equal(await page.locator('.clock').innerText(),'18:00')
+  await tap('Saved')
+  await tap('Favorites')
+  await portrait.click()
+  await tap('Delete')
+  await tap('Delete permanently')
+  await page.getByText(/Tap the heart/).waitFor()
+  assert.equal(state.jobs.length,0)
+  await close()
+  await tap('Your photo')
+  await page.getByAltText('Use saved photo').click()
+  state.connected=false
+  await tap('Set the hour')
+  await page.getByText(/isn’t connected/).waitFor()
+  assert.ok(await btn('Generate photo').isDisabled())
+  state.connected=true
+  state.available=0
+  await tap('Check again')
+  await page.getByText(/enough left/).waitFor()
+  assert.ok(await btn('Generate photo').isDisabled())
+  state.available=200
+  state.mode='failed'
+  await tap('Check again')
+  await tap('Generate photo')
+  await page.getByText('Photo service declined.').waitFor()
+  assert.equal(await portrait.count(),0)
+  await close()
+  state.mode='dropped'
+  await tap('Set the hour')
+  await tap('Generate photo')
+  await page.getByText(/Creating portrait/).waitFor()
+  assert.equal(state.calls.length,3)
+  assert.deepEqual(state.calls[2].photos,[first])
+  await page.reload()
+  await btn('Check progress').waitFor()
+  state.jobs.at(-1).state='done'
+  await tap('Check progress')
+  await portrait.waitFor()
+  await portrait.click()
+  await tap('Original')
+  assert.equal(await page.locator('.hero').getAttribute('src'),first)
+  assert.equal(state.calls.length,3)
+  const caches=await page.evaluate(async()=>Promise.all((await window.caches.keys()).map(async key=>(await (await window.caches.open(key)).keys()).map(req=>new URL(req.url).pathname))))
+  assert.ok(caches.flat().includes('/icon-192.png'))
+  assert.ok(!caches.flat().some(path=>path.startsWith('/api')||path.startsWith('/sets')))
+  await close()
+  state.expire=true
+  await tap('Studio settings')
+  await page.getByLabel('Access code').waitFor()
+  state.expire=false
+  await page.getByLabel('Access code').fill(state.owner)
+  await tap('Open studio')
+  await tap('Saved')
+  assert.equal(await dialog.locator('.thumbs img').count(),0)
+  await close()
+  await tap('Studio settings')
+  await page.getByText('Owner controls').waitFor()
+  await page.getByText('Pause paid requests').click()
+  await tap('Save controls')
+  await page.getByText('Spending controls saved.').waitFor()
+  assert.equal(state.paused,true)
+  await tap('Sign out')
+  await tap('Clear this gallery and sign out')
+  await page.getByLabel('Access code').waitFor()
+  await page.reload()
+  await page.getByLabel('Access code').waitFor()
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByText('Reconnect to open your studio.').waitFor()
+  await context.setOffline(false)
+  await page.getByText('Try again').click()
+  await page.getByLabel('Access code').waitFor()
+  assert.deepEqual(errors,[])
+})

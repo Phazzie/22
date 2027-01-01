@@ -1,10 +1,17 @@
 # 22:22
 
-Private, installable AI photography studio. Select a scene, set the light and take or reuse a photograph. Only explicit confirmation submits a portrait request. A template, placement preview or simulated job never counts as a generated result.
+An invitation-only Android photo studio. Choose a scene in the globe, set the hour and add one or two original photos. A confirmed request sends the reference images followed by the actual scene to the OpenAI image edit API. Download the plain portrait or a decorative globe.
 
-## Release checks
+## Checks
 
-- Verify a server-side image edit end to end, including real output, subject likeness, natural build, scene fidelity, recovery and export.
-- Verify Chrome installation, camera, library, sharing, cancellation, reopening and deletion on Android hardware.
-- Keep the initial live-test allowance separate from ongoing usage. Keep private media, credentials and session data outside the repository.
-- Do not invite a tester before these checks pass.
+Use Node 24. Run `npm ci`, `npm run check`, `npm test` and `npm run build`. The optional mobile browser suite requires Playwright and a local Chromium executable, configured with CHROMIUM_PATH. Tests use synthetic identities. They never place a paid request. The database regression script uses a new database inside a transaction and rolls back.
+
+## Hosting and privacy
+
+Vercel serves the Vite build and Node functions. Only the server reads OPENAI_API_KEY. Supabase holds the shared allowance and encrypted results. The project publishable identifier grants no table privileges. Private RPCs verify a separate high-entropy proof for each role. The encrypted template files and wrapped keys in this repository are useful only with a valid invitation. Plaintext originals remain on the phone unless explicitly submitted for editing.
+
+The login page exchanges the invitation for a secure HttpOnly cookie. Treat the invitation as a password. Never store a real invitation, provider secret, original or decrypted plate in Git. Reissuing a role requires coordinating its new digest, key wrapper and database proof. Old invitations should be retained privately for recovery of older encrypted exports.
+
+The trial allowance is shared and does not reset daily. The database atomically claims a UUID and reserves 40 cents before contacting the provider. The initial ceiling is 200 cents. Unknown outcomes remain on hold. Resolve only after reviewing actual usage. Resolution keeps the charge. Removing a result erases its ciphertext and retains its charge and unique ID. Automatic retries only repeat delivery of a completed result to storage.
+
+An online connection is required to open the studio or render a photo. The service worker retains only public icons, the manifest and the clock font. The browser shows reconnection guidance when offline.
