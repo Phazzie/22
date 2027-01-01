@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "test": "node --test qa/*.mjs",
-    "pretest": "tsc -p tsconfig.server.json"
+    "pretest": "tsc -p tsconfig.server.json",
+    "prebuild": "tsc -p tsconfig.server.json && node --test qa/auth.test.mjs qa/catalog.test.mjs qa/provider.test.mjs qa/integration.test.mjs"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.10",

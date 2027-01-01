@@ -23,3 +23,36 @@ test('34 stable and reachable scenes, retaining original cast selections and six
     }
   }
 })
+
+test('protect each reviewed title, role and image from accidental substitutions', async () => {
+  const {createHash} = await import('node:crypto')
+  const digest=source=>createHash('sha256').update(source).digest('hex')
+  const reviewed=JSON.parse(readFileSync(new URL('scene-inventory.json',import.meta.url),'utf8'))
+  assert.equal(reviewed.length,scenes.length)
+  for(const [i,[name,direction]] of scenes.entries()){
+    const expected=reviewed[i]
+    assert.equal(expected.id,i)
+    assert.equal(name,expected.name,'Renamed scene '+i)
+    assert.equal(digest(direction),expected.actionHash,'Recheck staging for '+name)
+    assert.equal(digest(readFileSync(new URL('../plates/'+i+'.bin',import.meta.url))),expected.fileHash,'Recheck photograph for '+name)
+  }
+})
+
+test('the Android entrypoint stays standalone and never ships raw gallery assets', async () => {
+  const {existsSync}=await import('node:fs')
+  const file=n=>new URL('../public/'+n,import.meta.url)
+  const manifest=JSON.parse(readFileSync(file('manifest.webmanifest'),'utf8'))
+  assert.equal(manifest.display,'standalone')
+  assert.equal(manifest.start_url,'/')
+  assert.equal(manifest.scope,'/')
+  for(const side of [192,512]){
+    const icon=manifest.icons.find(i=>i.sizes===side+'x'+side && i.purpose==='any')
+    const png=readFileSync(file(icon.src.slice(1)))
+    assert.equal(png.readUInt32BE(16),side)
+    assert.equal(png.readUInt32BE(20),side)
+  }
+  assert.ok(!existsSync(file('sets')))
+  assert.ok(!existsSync(file('segment')))
+  const sw=readFileSync(file('sw.js'),'utf8')
+  assert.ok(!sw.includes('/api/')&&!sw.includes('/sets/'))
+})
