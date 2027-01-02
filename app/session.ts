@@ -23,7 +23,7 @@ export async function session(body?: {invite: string} | {logout: true}): Promise
       body: body && JSON.stringify(body)
     })
     if (res.status === 401) return null
-    if (res.status === 429) throw Error('Too many attempts. Wait a few minutes and try again.')
+    if (res.status === 429) throw Error('Too many attempts. Wait one minute and try again.')
     if (res.status === 503) throw Error('The private studio is not configured yet. Contact the owner.')
     if (!res.ok) throw Error('The studio is unavailable. Please try again shortly.')
     if (body && 'logout' in body) return null

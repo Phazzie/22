@@ -7,10 +7,11 @@ export default {
     if(request.method!=='GET') return privateJSON({error:'Method not allowed.'},405)
     if(!readSession(request)) return privateJSON({error:'Sign in first.'},401)
     const url=new URL(request.url)
+    const feature=url.searchParams.get('feature')
     const id=url.searchParams.get('id')??url.pathname.match(/^\/sets\/(\d+)\.webp$/)?.[1]??''
-    if(!/^(0|[1-9]\d?)$/.test(id)||!scenes[Number(id)])return privateJSON({error:'Unknown scene.'},404)
+    if(feature!==null ? !['coffee','juice','star','hawks','checkpoint'].includes(feature) : !/^(0|[1-9]\d?)$/.test(id)||!scenes[Number(id)])return privateJSON({error:'Unknown scene.'},404)
     try {
-      const bytes=await vault(request).scene(Number(id))
+      const bytes=await vault(request).scene(feature??Number(id))
       return new Response(new Uint8Array(bytes),{headers:{
         'Content-Type':'image/webp','Cache-Control':'private, no-store',
         'Cross-Origin-Resource-Policy':'same-origin','X-Content-Type-Options':'nosniff'

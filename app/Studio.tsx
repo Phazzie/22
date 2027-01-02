@@ -12,12 +12,13 @@ import { usePortraits, message } from './usePortraits'
 import InstallGuide from './InstallGuide'
 import Dial, { preset } from './Dial'
 import Globe from './Globe'
+import Hawks from './Hawks'
 import type { Account } from './api'
 
 type Panel = '' | 'scenes' | 'saved' | 'settings' | 'review' | 'detail' | 'select' | 'remove' | 'extra' | 'signout'
 const money = (cents: number) => '$' + (cents / 100).toFixed(2)
 const categories = [
-  ['With company', castScenes], ['Pop culture · ’90s & Y2K', popScenes], ['The originals', originalScenes]
+  ['Pop culture · ’90s & Y2K', [35,34,30,...popScenes.filter(i=>i!==35&&i!==34&&i!==30)]], ['With company', castScenes], ['The originals', originalScenes]
 ] as const
 function budget(account: Account | null, error: string) {
   if (!account) return error || 'Checking your studio…'
@@ -27,7 +28,7 @@ function budget(account: Account | null, error: string) {
   return money(account.price) + ' reserved per photo · ' + money(account.available) + ' available'
 }
 
-export default function Studio({scope}: {scope:string}) {
+export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
   const [scene, setScene] = useState(0)
   const [hour, setHour] = useState(preset[3])
   const [panel, setPanel] = useState<Panel>('')
@@ -272,6 +273,7 @@ export default function Studio({scope}: {scope:string}) {
       <div className="inside"><div inert={!!busy}>
         <div className="top"><h2 id="title">{titles[panel]}</h2><button aria-label="Close" onClick={close}><X/></button></div>
         {panel === 'scenes' && <>
+          <Hawks select={()=>go(35)}/>
           <p>{source ? 'Choose a setting for your portrait.' : 'Choose a setting, then tap Put me in to add your photo.'}</p>
           {categories.map(([label,ids]) => <section key={label} aria-label={label}><h3>{label}</h3>
             <div className="scenes">{ids.map(i => <button key={i} onClick={() => go(i)} className={i === scene ? 'active' : ''}>
@@ -397,6 +399,7 @@ export default function Studio({scope}: {scope:string}) {
             })}>Review {new Date(j.created).toLocaleString()} · {money(j.cost)}</button>)}
           </>}
           <hr/><h3>22:22 · Kari’s photo studio</h3>
+          <button className="tray" onClick={()=>{dialog.current?.close(); open('');replay()}}>Replay the opening</button>
           <p>Swipe the globe to browse scenes. Tap Put me in to choose your photo, then Set the hour to review it. Drag the dial to change the light. Tap the clock to reset to 22:22.</p>
           <button className="tray" aria-pressed={shake} onClick={() => void toggleMotion().catch(handle)}><Shuffle/>Shake to shuffle · {shake ? 'On' : 'Off'}</button>
           <hr/><h3>Private photos</h3>

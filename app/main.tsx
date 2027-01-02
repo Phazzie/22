@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { session, type Session } from './session'
 import Entrance from './Entrance'
+import Launch from './Launch'
 import './globals.css'
 
 const Studio = lazy(() => import('./Studio').catch(() => ({
@@ -19,6 +20,7 @@ function Opening() {
 }
 
 function App() {
+  const [intro,setIntro] = useState(false)
   const [user,setUser] = useState<Session | null>(null)
   const [waiting,setWaiting] = useState(true)
   const [message,setMessage] = useState('')
@@ -32,6 +34,11 @@ function App() {
       const current = await session(invite ? {invite} : undefined)
       if (current) {
         if (invite) try { localStorage.setItem('22:22.lock', crypto.randomUUID()) } catch { /* storage unavailable */ }
+        const firstVisit = (()=>{try {return !sessionStorage.getItem('22:22.intro.v2')}catch{return !!invite}})()
+        if (!current.admin && (invite||firstVisit) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          setIntro(true)
+          try {sessionStorage.setItem('22:22.intro.v2','1')}catch{/* ignore blocked storage */}
+        }
         setUser(current)
       }
       else if (invite) setMessage('That code didn’t work. Check it and try again.')
@@ -46,10 +53,12 @@ function App() {
     void enter(window.studioInvite)
     delete window.studioInvite
     const expired = () => {
+      setIntro(false)
       setUser(null)
       setMessage('Your session ended. Enter your access code again and allow cookies for this site.')
     }
     const signedOut = (event: Event) => {
+      setIntro(false)
       setUser(null)
       setMessage((event as CustomEvent<string>).detail || '')
     }
@@ -68,7 +77,8 @@ function App() {
       window.removeEventListener('pageshow', restored)
     }
   }, [])
-  if (user) return <Suspense fallback={<Opening/>}><Studio key={user.scope} scope={user.scope}/></Suspense>
+  if (user) return <><div inert={intro}><Suspense fallback={<Opening/>}><Studio key={user.scope} scope={user.scope} replay={()=>setIntro(true)}/></Suspense></div>
+    {intro&&<Launch onDone={()=>setIntro(false)}/>}</>
   return <Entrance waiting={waiting} message={message} enter={code=>void enter(code)}/>
 }
 

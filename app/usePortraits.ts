@@ -95,6 +95,11 @@ export function usePortraits(scope: string, { fail, notify }: Feedback) {
     if (!active.current || !/^data:image\/(jpeg|webp|png);base64,/.test(data)) {
       throw Error('Couldn’t open this portrait. Check Saved again.')
     }
+    if (meta.scene===35) {
+      const {hawksPoster}=await import('../lib/hawks')
+      data=await hawksPoster(data)
+      if(!active.current) throw Error('Please reopen your studio.')
+    }
     const photo: Photo = {
       id: meta.id, kind: 'result', label: 'AI portrait', data, created: meta.created,
       scene: meta.scene, hour: meta.minute / 60, source: meta.source, favorite: false

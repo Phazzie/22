@@ -1,0 +1,25 @@
+import {useEffect,useState} from 'react'
+import Snow from './Snow'
+import Reel from './Reel'
+export default function Launch({onDone}:{onDone:()=>void}){
+ const [pass,admit]=useState(false)
+ const [ready,show]=useState(false)
+ useEffect(()=>{
+  if(pass)return
+  const t=setTimeout(()=>admit(true),ready?1580:3400)
+  return ()=>clearTimeout(t)
+ },[ready,pass])
+ if(pass)return <Reel onDone={onDone}/>
+ return <section className="checkpoint" role="dialog" aria-label="Kari On" aria-modal="true" onKeyDown={e=>{if(e.key==='Escape')onDone()}}>
+   <button type="button" autoFocus className="checkpoint-skip" onClick={onDone}>Skip</button>
+   <div className={'security '+(ready?'arrived':'')}>
+    <div className="guards">
+     <img alt="Three fish on security duty inside a snow globe" onLoad={()=>show(true)} onError={()=>admit(true)} src="/api/scene?feature=checkpoint" fetchPriority="high"/>
+     <Snow/><span>22</span>
+    </div>
+    <strong>She’s on the list.</strong>
+    <em>It’s her list.</em>
+   </div>
+   {!ready&&<div className="admit">22:22</div>}
+ </section>
+}

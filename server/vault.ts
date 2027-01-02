@@ -1,6 +1,8 @@
+import {launchArt} from './database.js'
 import {createCipheriv, createDecipheriv, createHash, randomBytes} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import wraps from './wraps.json' with {type:'json'}
+import {scenes} from '../lib/scenes.js'
 import {readSession} from './auth.js'
 
 function derive(label:string, secret:string) {
@@ -27,9 +29,10 @@ export function vault(request:Request) {
   const gallery=derive('gallery',cookie)
   return {
     proof:packed.subarray(32).toString('base64url'),
-    async scene(i:number) {
-      if(!Number.isSafeInteger(i)||i<0||i>33) throw Error('Invalid scene')
-      const bytes=await readFile(process.cwd()+'/plates/'+i+'.bin')
+    async scene(i:number|string) {
+      if(typeof i==='number' ? !Number.isSafeInteger(i)||!scenes[i] : !['coffee','juice','star','hawks','checkpoint'].includes(i)) throw Error('Invalid scene')
+      const slug=typeof i==='string'?i:([30,34,35].includes(i)?'s'+i:null)
+      const bytes=slug?await launchArt(packed.subarray(32).toString('base64url'),slug):await readFile(process.cwd()+'/plates/'+i+'.bin')
       return unseal(bytes,packed.subarray(0,32),'scene/'+i)
     },
     encrypt:(image:string,id:string)=>seal(Buffer.from(image,'ascii'),gallery,id).toString('base64'),

@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import {unlock} from './door.js'
 import {openGuestCode} from './entry.js'
 import access from './access.json' with { type: 'json' }
 
@@ -48,11 +49,18 @@ export function privateJSON(data: unknown, status = 200, cookie?: string): Respo
   return Response.json(data, {status, headers})
 }
 
-export function beginSession(invite: unknown): Response {
+export async function beginSession(invite: unknown): Promise<Response> {
   if (typeof invite === 'string' && invite.length <= 160) {
     const value=invite.trim()
     const legacy=token.test(value)
-    const bearer=legacy?sha(value).digest('base64url'):openGuestCode(value)
+    let bearer=legacy?sha(value).digest('base64url'):openGuestCode(value)
+    if(!bearer && /^[A-Za-z0-9]{8,19}$/.test(value)) {
+      try {
+        const reply=await unlock(value.toLowerCase())
+        if(reply.code===429)return privateJSON({error:'Please wait one minute.'},429)
+        bearer=reply.bearer||null
+      } catch {return privateJSON({error:'Access temporarily unavailable.'},503)}
+    }
     const session=bearer?identify(bearer):null
     if (session && (legacy || !session.admin)) return privateJSON(session, 200, cookieName + '=' + bearer + '; Max-Age=2592000' + cookieFlags)
   }

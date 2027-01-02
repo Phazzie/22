@@ -50,7 +50,7 @@ async function runLocal(t) {
     const path = url.pathname === '/' ? '/index.html' : url.pathname
     if (files.has(path)) return new Response(files.get(path), {headers:{'Content-Type':mime[path.split('.').pop()]}})
     if (path === '/api/session') return session.fetch(req)
-    if (path.startsWith('/sets/')) {
+    if (path.startsWith('/sets/')||path==='/api/scene') {
       if (!readSession(req)) return privateJSON({},401)
       return new Response(state.scene, {headers:{'Content-Type':'image/webp','Cache-Control':'private, no-store'}})
     }
@@ -218,6 +218,15 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await close()
   await tap('Browse scenes')
   await fit('Scenes')
+  for(const [name,id] of [['The Mighty Ducks',35],['One Tree Hill',34],['Friends',30]]){
+    const tile=btn(name,dialog)
+    assert.equal(await tile.locator('img').getAttribute('src'),'/sets/'+id+'.webp')
+    await tile.click()
+    await page.waitForFunction(()=>document.querySelector('.orb canvas')?.style.opacity==='1')
+    assert.equal(await page.locator('.sceneName').innerText(),name)
+    assert.equal(await page.locator('.orb canvas').getAttribute('aria-label'),name+' scene')
+    await tap('Browse scenes')
+  }
   await tap('Mean Girls')
   await tap('Sunset')
   assert.equal(await page.locator('.clock').innerText(),'18:00')

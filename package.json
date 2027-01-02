@@ -17,6 +17,8 @@
     "test:frontend": "tsc -p tsconfig.server.json && REQUIRE_FRONTEND=1 node --test qa/frontend.test.mjs"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "6.0.3",
+    "@fontsource/permanent-marker": "6.0.0",
     "@vercel/functions": "^4.0.10",
     "lucide-react": "1.31.0",
     "react": "19.2.6",

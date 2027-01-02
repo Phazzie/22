@@ -21,7 +21,7 @@ async function post(name:string,body:object) {
   throw new StorageError()
 }
 export async function healthy() {
-  return (await post('studio22_health',{}))===true
+  return (await Promise.all([post('studio22_health',{}),post('studio22_launch_ready',{})])).every(v=>v===true)
 }
 export async function rpc(proof:string,op:string,args:Record<string,unknown>={}) {
   const data=await post('studio22',{proof,op,args})
@@ -34,4 +34,14 @@ export async function rpc(proof:string,op:string,args:Record<string,unknown>={})
     if(data.id!==args.id||typeof data.data!=='string') throw new StorageError()
   } else if(data.ok!==true) throw new StorageError()
   return data
+}
+
+export async function openDoor(candidate:string) {
+  return post('studio22_open',{candidate})
+}
+
+export async function launchArt(proof:string,slug:string) {
+  const data=await post('studio22_art',{proof,slug})
+  if(typeof data!=='string'||data.length>800000) throw new StorageError()
+  return Buffer.from(data,'base64')
 }

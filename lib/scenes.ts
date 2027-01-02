@@ -30,16 +30,18 @@ export const scenes = [
  ['Dawson’s Creek','Sit between Dawson and Pacey on the Capeside dock in a faded denim jacket. Keep both men looking at her, the creek and the evening sky. Match the warm rim light and soft grain of a late 1990s television still.'],
  ['TRL','The guest is on Total Request Live at the Times Square window in a glittery Y2K tour tee. Keep Carson Daly’s MTV microphone in front, the TRL sign and the fan with her 22 sign. Match the bright live studio light.'],
  ['Backstreet Boys','A sixth person joins all five Backstreet Boys backstage in the Millennium era. Place the guest in the open gap just left of center, behind AJ’s hat, in a white satin jacket with silver piping. Preserve AJ McLean, Brian Littrell, Nick Carter, Kevin Richardson and Howie Dorough, all five faces and the white and silver tour outfits. Match the flash.'],
- ['Friends','On the orange sofa in Central Perk from Friends, give the guest a blue cardigan and a coffee mug. Add Rachel Green, Monica Geller, Phoebe Buffay, Ross Geller, Chandler Bing and Joey Tribbiani in the surrounding seats and behind the couch, all in character, laughing with her. Preserve the CENTRAL PERK window, orange couch and the warm 1990s sitcom light.'],
+ ['Friends','At Central Perk, widen the space on the orange sofa between Rachel Green on the left and Joey Tribbiani on the right just enough for the guest. Keep both recognizable faces, the coffee cups, flowers, and Joey gesturing. Give her a blue cardigan and a huge coffee mug. She is listening to Joey explain himself. Expand the room above and below naturally for a square photograph. Keep the warm 1990s sitcom lighting.'],
  ['Clueless','Join Cher Horowitz and Dionne Davenport on Rodeo Drive in Clueless. Keep both friends, their shopping bags and outfits. Give the guest a yellow plaid jacket, a small white purse and an amused glance in the 1995 Beverly Hills sunshine.'],
  ['Sexy Elf','An adult holiday stage performer. Dress the adult guest in a fitted, fully lined emerald and ruby sequin elf costume with white trim matching the mannequin, a red velvet belt and a jaunty cap. Playful, confident backstage portrait. Preserve the wardrobe mannequin on the left and the unimpressed elf boss with the clipboard on the right.'],
  ['Happy New Year 2027','Join the Times Square crowd as the ball drops. Dress her in a midnight-blue coat over silver sequins. Keep the crowd, confetti, illuminated ball and 2027 sign and catch the glow of the billboards in her eyes.'],
+ ['One Tree Hill','At the River Court, place her half a step forward in the opening between Peyton and Brooke. Dress her in a navy Tree Hill Ravens number 22 jersey over a white tee. Preserve Lucas with the ball and #3, Peyton, Brooke, Nathan #23 and Haley as five distinct adults, all faces visible. Keep the hoop, river, lift bridge and the soft direct flash after a trick shot.'],
+ ['The Mighty Ducks','On the rink bench, put her in the open center between Coach Gordon Bombay on the left and Adam Banks wearing #99 on the right. Dress her in authentic full hockey pads, a black and gold Hawks jersey with a red 22 on the sleeve, black hockey gloves, helmet off. Keep both of their surprised faces and hers in the upper two thirds, with the red rink board below. The reveal is “Kari MFing Morrison was a hawk!” The app adds this caption afterward. Do not render any caption, title or lettering apart from uniform details.'],
 ] as const
 
-export const popScenes=[26,27,28,29,30,31] as const
+export const popScenes=[26,27,28,29,30,31,34,35] as const
 export const castScenes=[16,17,18,19,20,21,22,23,24,25] as const
 export const originalScenes=[0,33,32,12,13,15,14,6,1,2,3,7,8,4,5,9,10,11] as const
-export const browseOrder=[...popScenes,...castScenes,...originalScenes] as const
+export const browseOrder=[35,34,30,...popScenes.filter(i=>i!==35&&i!==34&&i!==30),...castScenes,...originalScenes] as const
 export const backdrop=(i:number)=>'/sets/'+i+'.webp'
 export function neighbor(current:number,delta:number){
  const pos=browseOrder.findIndex(i=>i===current)

@@ -23,9 +23,9 @@ export default {
       expires=Date.now()+300000
     }
     const [database,images,modelVisible]=await Promise.all([healthy().catch(()=>false),
-      Promise.all(scenes.map((_,i)=>stat(process.cwd()+'/plates/'+i+'.bin').then(s=>s.size>100).catch(()=>false))),
+      Promise.all(scenes.map((_,i)=>[30,34,35].includes(i)?true:stat(process.cwd()+'/plates/'+i+'.bin').then(s=>s.size>100).catch(()=>false))),
       check])
-    const files=images.filter(Boolean).length
+    const files=images.filter(Boolean).length-(database?0:3)
     const result={database,files,scenes:scenes.length,privateAccess:configured(),keyConfigured:!!key,modelVisible}
     return Response.json(result,{status:database&&files===scenes.length&&configured()&&key&&modelVisible!==false?200:503,
       headers:{'Cache-Control':'public, max-age=30, s-maxage=120'}})

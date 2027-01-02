@@ -24,7 +24,7 @@ insert into studio.budget (singleton) values (true) on conflict do nothing;
 create table if not exists studio.jobs (
   id uuid primary key,
   principal text not null references studio.roles (role),
-  scene integer not null check (scene between 0 and 33),
+  scene integer not null check (scene between 0 and 35),
   minute integer not null check (minute between 0 and 1439),
   created timestamptz not null default clock_timestamp(),
   state text not null check (state in ('pending','done','unknown','failed','reviewed','removed')),
@@ -137,7 +137,7 @@ begin
     if jsonb_typeof(args->'minute') is distinct from 'number' or (args->>'minute') !~ '^[0-9]{1,4}$'
        or jsonb_typeof(args->'scene') is distinct from 'number' or (args->>'scene') !~ '^[0-9]{1,2}$'
        then return invalid; end if;
-    if (args->>'minute')::integer > 1439 or (args->>'scene')::integer > 33 then return invalid; end if;
+    if (args->>'minute')::integer > 1439 or (args->>'scene')::integer > 35 then return invalid; end if;
     if exists (select 1 from studio.jobs j where j.id = target) then
       return '{"error":"Request already recorded. Check Saved.","code":409}'::jsonb;
     end if;

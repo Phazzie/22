@@ -3,16 +3,21 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {scenes,scenePrompt,browseOrder,popScenes,castScenes,neighbor} from '../lib/scenes.ts'
 
-test('34 stable and reachable scenes, retaining original cast selections and six named settings',()=>{
-  assert.equal(scenes.length,34)
-  assert.deepEqual([...browseOrder].sort((a,b)=>a-b),Array.from({length:34},(_,i)=>i))
-  assert.deepEqual(popScenes.map(i=>scenes[i][0]),['Mean Girls','Dawson’s Creek','TRL','Backstreet Boys','Friends','Clueless'])
+test('36 stable and reachable scenes, retaining original cast selections and eight named settings',()=>{
+  assert.equal(scenes.length,36)
+  assert.equal(scenes[0][0],'Moonlit meadow')
+  assert.equal(browseOrder[0],35)
+  assert.deepEqual([...browseOrder].sort((a,b)=>a-b),Array.from({length:36},(_,i)=>i))
+  assert.deepEqual(popScenes.map(i=>scenes[i][0]),['Mean Girls','Dawson’s Creek','TRL','Backstreet Boys','Friends','Clueless','One Tree Hill','The Mighty Ducks'])
   assert.deepEqual(castScenes.map(i=>scenes[i][0]),['Mall Rats ’99','He Owns the Tree Farm','We Both Do','Bingo Getaway','Who Shook It?','Halo Repair','Sign My Face','Rare Human','Bad Counsel','The Only One'])
-  const signatures=['Burn Book','Dawson and Pacey','Carson Daly','Howie Dorough','Central Perk','Cher Horowitz','elf costume','2027']
-  for (let i=26;i<34;i++) assert.ok(scenes[i][1].includes(signatures[i-26]))
+  const signatures=['Burn Book','Dawson and Pacey','Carson Daly','Howie Dorough','Central Perk','Cher Horowitz','elf costume','2027','River Court','Gordon Bombay']
+  for (let i=26;i<36;i++) assert.ok(scenes[i][1].includes(signatures[i-26]),scenes[i][0])
+  for(const name of ['Rachel','Joey'])assert.ok(scenes[30][1].includes(name),name)
+  assert.doesNotMatch(scenes[30][1],/\b(?:Monica|Phoebe|Ross|Chandler)\b/)
+  for(const phrase of ['Adam Banks','Kari MFing Morrison was a hawk!'])assert.ok(scenes[35][1].includes(phrase),phrase)
   for(const i of browseOrder){
     assert.equal(neighbor(neighbor(i,1),-1),i)
-    assert.ok(readFileSync(new URL('../plates/'+i+'.bin',import.meta.url)).length>10000)
+    if(![30,34,35].includes(i))assert.ok(readFileSync(new URL('../plates/'+i+'.bin',import.meta.url)).length>10000)
     for(const n of [1,2])for(const candid of [true,false]){
       const p=scenePrompt(i,'Twilight',candid,n)
       assert.ok(p.includes('last image is the selected scene'))
@@ -34,6 +39,11 @@ test('protect each reviewed title, role and image from accidental substitutions'
     assert.equal(expected.id,i)
     assert.equal(name,expected.name,'Renamed scene '+i)
     assert.equal(digest(direction),expected.actionHash,'Recheck staging for '+name)
+    if([30,34,35].includes(i)){
+      const sql=readFileSync(new URL('../db/launch.sql',import.meta.url),'utf8')
+      assert.ok(sql.includes("'s"+i+"'") && sql.includes(expected.fileHash),'Missing private scene or reviewed hash '+name)
+      continue
+    }
     assert.equal(digest(readFileSync(new URL('../plates/'+i+'.bin',import.meta.url))),expected.fileHash,'Recheck photograph for '+name)
   }
 })

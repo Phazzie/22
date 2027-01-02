@@ -1,0 +1,75 @@
+import {useCallback, useEffect, useRef, useState} from 'react'
+import {SkipForward} from 'lucide-react'
+import './reel.css'
+
+export default function Reel({onDone}:{onDone:()=>void}) {
+  const root=useRef<HTMLElement>(null)
+  const finished=useRef(false)
+  const done=useRef(onDone)
+  const [take,setTake]=useState<'waiting'|'full'|'portrait'>('waiting')
+  useEffect(()=>{done.current=onDone},[onDone])
+  const finish=useCallback(()=>{
+    if (finished.current) return
+    finished.current=true
+    done.current()
+  },[])
+
+  useEffect(()=>{
+    const node=root.current!
+    const images=Array.from(node.querySelectorAll('img'))
+    const hero=node.querySelector<HTMLImageElement>('.reel-star')!
+    let settled=false
+    // Decode the actual private images in place. A slow archive frame should
+    // never strand the user, or flash a broken image over the portrait.
+    const ready=()=>{
+      if(settled||finished.current)return
+      settled=true
+      const loaded=(im:HTMLImageElement)=>im.complete&&im.naturalWidth>0
+      if(!loaded(hero)){finish();return}
+      setTake(images.every(loaded)?'full':'portrait')
+    }
+    const timeout=window.setTimeout(ready,2600)
+    void Promise.allSettled(images.map(im=>im.decode())).then(ready)
+    const close=()=>{if(document.hidden)finish()}
+    document.addEventListener('visibilitychange',close)
+    return ()=>{
+      settled=true
+      clearTimeout(timeout)
+      document.removeEventListener('visibilitychange',close)
+    }
+  },[finish])
+  useEffect(()=>{
+    if(take==='waiting')return
+    const timer=window.setTimeout(finish,take==='full'?3400:2400)
+    return ()=>clearTimeout(timer)
+  },[take,finish])
+
+  return <section ref={root} className={'kari-reel reel-'+take} role="dialog"
+    aria-modal="true" aria-label="Kari MFing Morrison"
+    onKeyDown={e=>{
+      if(e.key==='Escape')finish()
+      if(e.key==='Tab')e.preventDefault()
+    }}>
+    <button type="button" autoFocus className="reel-skip" onClick={finish}>
+      Skip <SkipForward size={15} aria-hidden="true"/>
+    </button>
+    <div className="reel-clock" aria-hidden="true">22:22</div>
+    <div className="reel-stage">
+      <div className="reel-poster">
+        <div className="reel-photo">
+          <img className="reel-star" src="/api/scene?feature=star" fetchPriority="high"
+            alt="Kari grinning with three fish and signing 22 on the glass."/>
+          <i className="reel-spark"/><i className="reel-spark"/><i className="reel-spark"/>
+        </div>
+        <h1 className="reel-signature">
+          <span>Kari <em>MFing</em></span>{' '}<span>Morrison</span>
+        </h1>
+      </div>
+      <div className="reel-strip" aria-hidden="true">
+        <div><img src="/api/scene?feature=coffee" alt=""/></div>
+        <div><img src="/api/scene?feature=juice" alt=""/></div>
+      </div>
+    </div>
+    <div className="reel-flare" aria-hidden="true"/>
+  </section>
+}

@@ -213,8 +213,8 @@ function stand(c:Ctx) {
   light(c,282,911,72,10,'#fff7e8f0',.065);
   light(c,690,909,66,9,'#d4e3ffd6',-.07);
   light(c,772,993,43,18,'#fffef2ff',-.14);
-  c.strokeStyle='#fff6ef';
-  c.shadowBlur=11; c.shadowColor='#ff915e';
+  c.strokeStyle='#ff3343';
+  c.shadowBlur=11; c.shadowColor='#ff0014';
   c.lineWidth=5; c.lineCap='round'; c.lineJoin='round';
   for(const x of [461,508]){
     c.beginPath();

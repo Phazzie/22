@@ -108,6 +108,12 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
   process.chdir(scratch)
   await mkdir('plates')
   await writeFile('plates/29.bin',seal(plate,plateKey,'scene/29'))
+  await db.exec(await readFile(relative('db/launch.sql'),'utf8'))
+  const remote=new Map()
+  for(const id of [30,34,35]){
+    const sealed=seal(plate,plateKey,'scene/'+id).toString('base64')
+    remote.set('s'+id,sealed)
+  }
   process.env.OPENAI_API_KEY = 'test-provider'
   const guest = await signIn('guest')
   const owner = await signIn('owner')
@@ -121,6 +127,11 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     if (url==='https://api.openai.com/v1/images/edits' && options.headers.Authorization==='Bearer test-provider') {
       edits.push(JSON.parse(options.body))
       return provider()
+    }
+    if (url===rpcURL+'studio22_art' && options.headers.apikey==='test-project') {
+      const {proof,slug}=JSON.parse(options.body)
+      if(!Object.values(proofs).includes(proof))return Response.json(null)
+      return Response.json(remote.get(slug)??null)
     }
     if (url===rpcURL+'studio22' && options.headers.apikey==='test-project') {
       const {proof,op,args} = JSON.parse(options.body)
@@ -166,13 +177,30 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     }
     assert.equal((await scene.fetch(new Request(origin+'/sets/29.webp'))).status,401)
     assert.equal((await scene.fetch(new Request(origin+'/sets/99.webp',{headers:guest}))).status,404)
-    await send(guest,{...edit(),scene:30},503)
+    await send(guest,{...edit(),scene:31},503)
+    await send(guest,{...edit(),scene:36},400)
     await send(guest,{...edit(),confirmed:false},400)
     await send(guest,{...edit(),photos:[photos[0],photos[0]]},400)
     await send(guest,{...edit(),photos:['data:image/jpeg;base64,bad']},400)
     await send({...guest,'x-studio-scope':owner['x-studio-scope']},edit(),401)
     assert.equal((await status(owner)).available,200)
     assert.equal(edits.length,0)
+  })
+  await t.test('Friends, One Tree Hill and The Mighty Ducks open and complete with the selected scene in the ledger',async()=>{
+    await reset()
+    for(const [id,signature] of [[30,'Central Perk'],[34,'River Court'],[35,'Kari MFing Morrison was a hawk!']]){
+      const res=await scene.fetch(new Request(origin+'/sets/'+id+'.webp',{headers:guest}))
+      assert.equal(res.status,200)
+      assert.deepEqual(Buffer.from(await res.arrayBuffer()),plate)
+      const task={...edit(),scene:id}
+      await send(guest,task,202)
+      await settle()
+      assert.ok(edits.at(-1).prompt.includes(signature))
+      const job=(await status(guest)).jobs.find(j=>j.id===task.id)
+      assert.equal(job.scene,id)
+      assert.equal(job.state,'done')
+    }
+    assert.equal(edits.length,3)
   })
   await t.test('duplicate taps produce one edit. A new session recovers the encrypted portrait by ID',async()=>{
     await reset()

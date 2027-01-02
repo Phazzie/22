@@ -62,7 +62,7 @@ begin
   assert public.studio22(guest,'reserve',request - 'receipt')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"receipt":"abc"}')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"id":"abc"}')->>'code' = '400';
-  assert public.studio22(guest,'reserve',request || '{"scene":34}')->>'code' = '400';
+  assert public.studio22(guest,'reserve',request || '{"scene":36}')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"minute":1440}')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"minute":3.2}')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"principal":"owner","cost":0}') = ok;
