@@ -39,7 +39,8 @@ export default function InstallGuide({visible}:{visible:boolean}){
   try{
    if(native&&nav.install){
     await nav.install()
-    setInstalled(true)
+    if(window.studioInstalled||nav.standalone||window.matchMedia('(display-mode: standalone)').matches)setInstalled(true)
+    else setManual(true)
    }else if(offer){
     delete window.studioOffer
     setOffer(null)

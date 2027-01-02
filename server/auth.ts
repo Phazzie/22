@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import {openGuestCode} from './entry.js'
 import access from './access.json' with { type: 'json' }
 
 export type Session = { scope: string; admin: boolean }
@@ -48,10 +49,12 @@ export function privateJSON(data: unknown, status = 200, cookie?: string): Respo
 }
 
 export function beginSession(invite: unknown): Response {
-  if (typeof invite === 'string' && token.test(invite)) {
-    const bearer = sha(invite).digest('base64url')
-    const session = identify(bearer)
-    if (session) return privateJSON(session, 200, cookieName + '=' + bearer + '; Max-Age=2592000' + cookieFlags)
+  if (typeof invite === 'string' && invite.length <= 160) {
+    const value=invite.trim()
+    const legacy=token.test(value)
+    const bearer=legacy?sha(value).digest('base64url'):openGuestCode(value)
+    const session=bearer?identify(bearer):null
+    if (session && (legacy || !session.admin)) return privateJSON(session, 200, cookieName + '=' + bearer + '; Max-Age=2592000' + cookieFlags)
   }
   return privateJSON({error:'That invitation is invalid.'}, 401)
 }

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes, createHash } from 'node:crypto'
 import { registerHooks } from 'node:module'
+import {guestFixture} from './guest-fixture.mjs'
 
 // Exercise the production route with fresh secrets. Never read real invitations.
 const hash = (input, encoding) => createHash('sha256').update(input, 'utf8').digest(encoding)
@@ -10,8 +11,11 @@ const owner = invitation(), guest = invitation()
 const bearer = code => hash(code, 'base64url')
 const digests = {owner:hash(bearer(owner), 'hex'), guest:hash(bearer(guest), 'hex')}
 const target = new URL('../.server-build/server/access.json', import.meta.url).href
+const alias=guestFixture(guest)
+const entryTarget=new URL('../.server-build/server/entry.json',import.meta.url).href
 const hook = registerHooks({
   load(url, context, next) {
+    if(url===entryTarget) return {format:'json',shortCircuit:true,source:JSON.stringify(alias.envelope)}
     if (url === target) return {format:'json', shortCircuit:true, source:JSON.stringify(digests)}
     return next(url, context)
   }
@@ -59,6 +63,20 @@ test('invitation exchanges for a derived host-only credential, returning only th
     assert.equal(restored.headers.get('set-cookie'), null)
     assert.deepEqual(await restored.json(), data)
     assert.deepEqual((await login(code)).data, data)
+  }
+})
+
+test('new access code preserves guest scope and gallery key, accepts paste and formatting, and cannot grant owner access', async () => {
+  const old=await login(guest)
+  for(const code of [alias.formatted, alias.code, '  '+alias.formatted.toLowerCase()+'  ']) {
+    assert.deepEqual(await login(code),old)
+  }
+  assert.notEqual(old.data.scope,(await login(owner)).data.scope)
+  const wrong=(alias.code[0]==='A'?'B':'A')+alias.code.slice(1)
+  for(const code of [wrong,'2222','wrong-code',alias.code+'Z']) {
+    const res=await auth({invite:code})
+    assert.equal(res.status,401)
+    assert.equal(res.headers.get('set-cookie'),null)
   }
 })
 

@@ -8,12 +8,14 @@ import { readFileSync, existsSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { build } from 'vite'
+import {guestFixture} from './guest-fixture.mjs'
 
 let chromium
 try { chromium = createRequire(import.meta.url)('playwright').chromium } catch {}
 const executablePath = process.env.CHROMIUM_PATH ||
   (existsSync('/usr/lib/chromium/chromium') ? '/usr/bin/chromium' : chromium?.executablePath())
 const skip = !chromium || !executablePath || !existsSync(executablePath) ? 'Requires Playwright and Chromium' : false
+if(skip && process.env.REQUIRE_FRONTEND==='1') throw new Error(skip)
 const key = () => randomBytes(32).toString('base64url')
 const hash = (s, enc) => createHash('sha256').update(s).digest(enc)
 const digest = code => hash(hash(code,'base64url'),'hex')
@@ -21,9 +23,12 @@ const digest = code => hash(hash(code,'base64url'),'hex')
 async function runLocal(t) {
   const guest = key(), owner = key()
   const fixture = {guest:digest(guest), owner:digest(owner)}
+  const alias=guestFixture(guest)
+  const entry=new URL('../.server-build/server/entry.json',import.meta.url).href
   const access = new URL('../.server-build/server/access.json', import.meta.url).href
   const hooks = registerHooks({
     load(url, context, next) {
+      if(url===entry) return {format:'json',shortCircuit:true,source:JSON.stringify(alias.envelope)}
       if (url === access) return {format:'json', shortCircuit:true, source:JSON.stringify(fixture)}
       return next(url, context)
     }
@@ -34,11 +39,11 @@ async function runLocal(t) {
   const app = await build({logLevel:'error',build:{write:false,copyPublicDir:false}})
   const files = new Map(app.output.map(file => ['/'+file.fileName, file.code || file.source]))
   const mime = {html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',svg:'image/svg+xml',
-    woff2:'font/woff2',webmanifest:'application/manifest+json'}
-  for (const file of ['sw.js','boot.js','favicon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','clock.woff2','manifest.webmanifest']) {
+    webp:'image/webp',woff2:'font/woff2',webmanifest:'application/manifest+json'}
+  for (const file of ['sw.js','boot.js','favicon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','clock.woff2','manifest.webmanifest','entrance-v1.webp']) {
     files.set('/'+file,readFileSync(new URL('../public/'+file,import.meta.url)))
   }
-  const state = {guest,owner, connected:true, available:200, paused:false, expire:false, calls:[], jobs:[], mode:'done'}
+  const state = {guest,owner,alias:alias.formatted, connected:true, available:200, paused:false, expire:false, calls:[], jobs:[], mode:'done'}
   const errors = []
   async function handle(req) {
     const url = new URL(req.url)
@@ -148,7 +153,27 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
     assert.ok(overflow<=1,label+' horizontal overflow '+overflow)
   }
   const shot=async name=>{if(process.env.FRONTEND_PROOF==='1')await page.screenshot({path:'qa/frontend-'+name+'.png'})}
-  await page.goto(state.base+'/#invite='+state.guest)
+  await page.goto(state.base+'/')
+  const field=page.getByLabel('Access code',{exact:true})
+  await field.waitFor()
+  await page.waitForFunction(()=>!document.querySelector('#entry-code').disabled)
+  await page.waitForFunction(()=>document.querySelector('.entrance-globe img')?.naturalWidth>0)
+  await fit('Entrance')
+  const enterBox=await btn('Open studio').boundingBox()
+  assert.ok(enterBox.y+enterBox.height<=568)
+  await shot('entrance-320')
+  await page.setViewportSize({width:393,height:852})
+  await shot('entrance-393')
+  await page.setViewportSize({width:320,height:568})
+  await field.fill('wrong-code')
+  await field.press('Enter')
+  await page.getByRole('alert').waitFor()
+  assert.equal(await field.inputValue(),'wrong-code')
+  await field.fill(state.alias)
+  await tap('Show access code')
+  assert.equal(await field.getAttribute('type'),'text')
+  await tap('Hide access code')
+  await field.press('Enter')
   await btn('Put me in').waitFor()
   assert.equal(page.url(),state.base+'/')
   await page.evaluate(async()=>navigator.serviceWorker.ready.then(()=>true))
@@ -301,9 +326,9 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await close()
   state.expire=true
   await tap('Studio settings')
-  await page.getByLabel('Access code').waitFor()
+  await page.getByLabel('Access code',{exact:true}).waitFor()
   state.expire=false
-  await page.getByLabel('Access code').fill(state.owner)
+  await page.getByLabel('Access code',{exact:true}).fill(state.owner)
   await tap('Open studio')
   await tap('Saved')
   assert.equal(await dialog.locator('.thumbs img').count(),0)
@@ -316,15 +341,15 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   assert.equal(state.paused,true)
   await tap('Sign out')
   await tap('Clear this gallery and sign out')
-  await page.getByLabel('Access code').waitFor()
+  await page.getByLabel('Access code',{exact:true}).waitFor()
   await page.reload()
-  await page.getByLabel('Access code').waitFor()
+  await page.getByLabel('Access code',{exact:true}).waitFor()
   await context.setOffline(true)
   await page.reload()
   await page.getByText('Reconnect to open your studio.').waitFor()
   await context.setOffline(false)
   await page.getByText('Try again').click()
-  await page.getByLabel('Access code').waitFor()
+  await page.getByLabel('Access code',{exact:true}).waitFor()
   await page.addInitScript(()=>{
     const query=window.matchMedia.bind(window)
     window.matchMedia=media=>media==='(display-mode: standalone)' ? {matches:true} : query(media)

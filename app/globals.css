@@ -155,3 +155,31 @@ body:has(dialog[open]){overflow:hidden}
  hr{margin:8px 0}
  .note,.budget{margin:5px 0}
 }
+
+/* Private entrance. The image is public decorative artwork, never saved media. */
+.entrance{display:grid;place-items:center;isolation:isolate;min-height:100svh;background:#050406;overflow:hidden}
+.entrance-aura{position:absolute;inset:0;background:radial-gradient(ellipse at 52% 46%,#39477149,transparent 55%),radial-gradient(ellipse at 50% 88%,#32201149,transparent 55%);z-index:-1}
+.entrance-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(100%,475px);min-height:100svh;padding:calc(12px + env(safe-area-inset-top)) 22px calc(12px + env(safe-area-inset-bottom));gap:0}
+.entrance-heading{position:relative;z-index:1;text-align:center}
+.entrance-heading h1{font:100 clamp(70px,21vw,118px)/.98 Hours,sans-serif;letter-spacing:-.068em;margin:0;padding-right:.08em;color:#fffaf2;text-shadow:0 0 11px #fffff98c,0 0 44px #9abbea4a}
+.entrance-heading p{font-size:clamp(12px,3.7vw,15px);font-weight:400;letter-spacing:.09em;margin:14px 0 0;color:#e1d6c8}
+.entrance-globe{position:relative;width:min(108%,43svh,430px);aspect-ratio:4/4.5;display:grid;place-items:center;margin:-9px 0 -7px;overflow:hidden}
+.entrance-globe img{width:100%;height:100%;object-fit:contain;mask-image:linear-gradient(180deg,transparent 0%,#000 9%,#000 90%,transparent 100%);filter:drop-shadow(0 0 18px #9aaac321)}
+.entrance-glint{pointer-events:none;position:absolute;inset:8% 6%;background:radial-gradient(ellipse at 75% 25%,#ffe6b64b,transparent 17%);mix-blend-mode:screen;animation:entry-glow 5s ease-in-out infinite alternate}
+@keyframes entry-glow{from{opacity:.15}to{opacity:.65}}
+.entrance-access{width:100%;max-width:360px;position:relative;z-index:1}
+.entrance-access label{display:block;color:#dfd2c3;font-size:13px;margin:0 0 9px 3px;letter-spacing:.035em}
+.entrance-field{display:flex;align-items:center;min-height:55px;overflow:hidden;border:1px solid #d0b28a63;border-radius:18px;background:linear-gradient(160deg,#272329cb,#100f14ec);box-shadow:0 0 24px #ebad6220,inset 0 1px 0 #eee3d41b}
+.entrance-field:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.entrance-field input{width:100%;min-width:0;flex:1;font-size:16px;min-height:53px;letter-spacing:.065em;border:none;outline:none!important;background:transparent;padding:0 0 0 16px}
+.entrance-field input::placeholder{color:#9c969c;letter-spacing:0}
+.entrance-eye{color:#bbb0a8;min-width:49px;align-self:stretch;flex:none}
+.entrance-unlock{position:relative;width:100%;min-height:57px;margin:14px 0 0;justify-content:center;border-radius:19px;padding:12px 50px;background:linear-gradient(110deg,#fff1d3,#f3cb94 42%,#e4a35b);color:#271b13;font-size:18px;font-weight:670;letter-spacing:-.022em;box-shadow:0 6px 30px #f5b5693d,inset 0 1px 0 #fff4dd}
+.entrance-unlock svg{position:absolute;right:17px}
+.entrance-error{color:#ffc1a1;line-height:1.3;font-size:13px;min-height:0;margin:10px 3px 0}
+.entrance-note{color:#b8b0b4;font-size:12px;text-align:center;letter-spacing:.03em;margin:12px 0 0}
+@media(max-height:640px){.entrance-heading h1{font-size:clamp(64px,15svh,88px)}.entrance-heading p{margin-top:9px}.entrance-globe{width:min(98%,36svh,310px);margin:-4px 0}.entrance-card{padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}.entrance-unlock{margin-top:9px;min-height:52px}.entrance-note{margin-top:9px}}
+@media(prefers-reduced-motion:reduce){.entrance-glint{animation:none}}
+
+.entrance-note span{display:inline-block;margin-top:3px;font-size:11px;color:#a7a0a8}
+.entrance-globe{mix-blend-mode:screen}
