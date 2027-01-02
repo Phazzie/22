@@ -62,7 +62,6 @@ export default function Reel({active,onDone}:{active:boolean,onDone:()=>void}) {
         <div className="reel-photo">
           <img className="reel-star" src="/api/scene?feature=star" fetchPriority="high"
             alt="Kari grinning with three fish and signing 22 on the glass."/>
-          <i className="reel-spark"/><i className="reel-spark"/><i className="reel-spark"/>
         </div>
         <h1 className="reel-signature">
           <span>Kari <em>MFing</em></span>{' '}<span>Morrison</span>
@@ -73,6 +72,5 @@ export default function Reel({active,onDone}:{active:boolean,onDone:()=>void}) {
         <div><img src="/api/scene?feature=juice" alt=""/></div>
       </div>
     </div>
-    <div className="reel-flare" aria-hidden="true"/>
   </section>
 }

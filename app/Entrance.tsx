@@ -93,7 +93,6 @@ export default function Entrance({waiting,message,enter}:{waiting:boolean,messag
            onLoad={()=>setLoaded(mask=>mask|1<<i)}
            onError={()=>setFailed(mask=>mask|1<<i)}/>)}
          <div className="km-specular"/>
-         <div key={burst} className="km-bloom"/>
        </div>
        <div className="entry-frost"><Snow burst={burst} portrait/></div>
        <div key={'streak-'+burst} className="entry-streak" aria-hidden="true"/>

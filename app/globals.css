@@ -168,7 +168,7 @@ body:has(dialog[open]){overflow:hidden}
 
 
 @keyframes ink{from{clip-path:inset(-50% 110% -50% -30%)}to{clip-path:inset(-50% -50% -50% -30%)}}
-@keyframes lightup{0%{opacity:.28;filter:blur(9px)}40%{opacity:1;filter:blur(.3px)}60%{opacity:.85}100%{opacity:1}}
+@keyframes lightup{from{opacity:0}to{opacity:1}}
 .entrance-globe{position:relative;display:block;isolation:isolate;width:min(102%,var(--unit));aspect-ratio:1;flex:none;margin-top:calc(var(--unit)*.03);margin-bottom:calc(var(--unit)*.006);animation:popGlobe .78s cubic-bezier(.15,.88,.15,1) both;touch-action:manipulation}
 .entrance-globe .km-base{position:absolute;width:100%;height:125%;left:0;top:-4.8%;mask-image:linear-gradient(transparent 0%,#000 6%,#000 82%,transparent 91%);pointer-events:none}
 @keyframes popGlobe{0%{opacity:.57;transform:scale(.78) translateY(8px)}to{opacity:1;transform:none}}
@@ -195,15 +195,15 @@ body:has(dialog[open]){overflow:hidden}
 .checkpoint{position:fixed;inset:0;background:#020203;z-index:9999;display:grid;place-items:center;overflow:hidden}
 .checkpoint-skip{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:16px;border:1px solid #ffffff77;border-radius:25px;min-width:74px;min-height:44px;z-index:2}
 .security{--unit:min(100vw,62svh,550px);width:var(--unit);text-align:center;opacity:0}
-.security.arrived{opacity:1;animation:popGlobe .5s ease-out}
+.security.arrived{opacity:1;animation:lightup .58s ease-in-out both}
 .guards{position:relative;width:100%;aspect-ratio:1}
 .guards img{display:block;width:100%}
 .guards span{left:48.7%;top:87.4%;font-size:calc(var(--unit)*.094)}
 .security strong,.security em{display:block;color:#fff;font:800 calc(var(--unit)*.076)/1 Rink,sans-serif;text-transform:uppercase}
 .security em{font:400 calc(var(--unit)*.084)/1.2 Ink,cursive;transform:rotate(-6deg);color:#ff243b;text-transform:none}
 .security.arrived em{animation:ink .25s .48s both}
-.admit{position:absolute;--unit:min(100vw,52svh,500px);animation:lightup .85s both,studioPulse 1.1s .85s ease-in-out infinite alternate}
-@keyframes studioPulse{to{opacity:.64;filter:drop-shadow(0 0 20px #ff274a)}}
+.admit{position:absolute;--unit:min(100vw,52svh,500px);animation:lightup .85s both}
+
 @media(max-height:675px){.entrance-card{--unit:min(93vw,46svh);padding-top:8px;padding-bottom:8px}.entrance-note{margin-top:9px}.entrance-unlock{margin-top:9px}.callout{margin-bottom:6px;min-height:38px}}
 @media(prefers-reduced-motion:reduce){.entrance *,.entrance *::after,.checkpoint *{animation:none!important}}
 
