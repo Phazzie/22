@@ -4,11 +4,11 @@ An invitation-only Android photo studio. Choose a scene in the globe, set the ho
 
 ## The scene library
 
-The directory shows 51 scenes. Reactions gathers the seven [reaction shots](REACTIONS.md) and New lists all 23 recent additions. One Tree Hill lists the rival shop, TRIC, Clothes Over Bros, State champs, Peyton’s room and River Court. A scene tap selects a reference and opens photo selection or review. Only Generate photo can start a paid edit.
+The directory shows 59 scenes. Friends opens with the three wedding scenes in story order. Search for wedding within Friends to see just those three. The shelf also lists the Paris job, Pivot!, The haircut, Table for one, Front and back, The last fry and Central Perk. Reactions includes the first seven [reaction shots](REACTIONS.md) plus eight new scenes. New lists all 31 recent additions. One Tree Hill adds Be specific to the six existing scenes. A scene tap selects a reference and opens photo selection or review. Only Generate photo can start a paid edit.
 
-For 30 pop culture scenes, Poster typesets a local version of the portrait with the lines from lib/lines.ts. Clean gives the untouched AI result, Globe fits the caption inside the glass, and Original shows the source when available. The original Hawks treatment is unchanged. Saving or switching formats does not reserve a new edit.
+For 38 pop culture scenes, Poster typesets a local version of the portrait with the lines from lib/lines.ts. Clean gives the untouched AI result, Globe fits the caption inside the glass, and Original shows the source when available. The original Hawks treatment is unchanged. Saving or switching formats does not reserve a new edit.
 
-Permanent scene IDs run from 0 through 58. Eight generic scenes are retired from selection. Old jobs retain their IDs, captions and access to saved results. To upgrade a deployment apply the jobs constraint and studio22 RPC from db/studio.sql before releasing the new client. Full photos and 320px previews for IDs 36–58 are sealed separately under plates with labels scene/ID and preview/ID. Only authenticated requests can read those assets. The old preview table only covers IDs 0–35.
+Permanent scene IDs run from 0 through 66. Eight generic scenes are retired from selection. Old jobs retain their IDs, captions and access to saved results. To upgrade a deployment apply the jobs constraint and studio22 RPC from db/studio.sql before releasing the new client. Full photos and 320px previews for IDs 36–66 are sealed separately under plates with labels scene/ID and preview/ID. Only authenticated requests can read those assets. The old preview table only covers IDs 0–35.
 
 ## Motion effects
 

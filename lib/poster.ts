@@ -27,13 +27,14 @@ export function lettered(photo:HTMLImageElement,id:number,globe=false) {
   c.scale(canvas.width/1024,canvas.height/1024)
   // The CD and the ribbon sit in the bottom quarter of their respective photos.
   // Keep the lettering clear of the object that explains each reaction.
-  const shade=c.createLinearGradient(0,id===55?843:id===57?535:globe?556:650,0,id===55?1024:id===57?845:globe?858:1024)
+  const lowCaption=id===59||id===62||id===66
+  const shade=c.createLinearGradient(0,id===55?843:id===57?535:lowCaption?765:globe?556:650,0,id===55||lowCaption?1024:id===57?845:globe?858:1024)
   shade.addColorStop(0,'#07061100')
   shade.addColorStop(.55,'#090612b5')
   shade.addColorStop(1,id===57?'#05040b00':'#05040bf5')
   c.fillStyle=shade
   c.fillRect(0,0,1024,1024)
-  c.translate(512,id===57?706:globe?771:885)
+  c.translate(512,id===57?706:lowCaption?(globe?849:913):globe?771:885)
   if(globe){const scale=id>=36 ? .82 : .71; c.scale(scale,scale)}
   c.textAlign='center'
   c.lineJoin='round'
@@ -62,6 +63,9 @@ export function lettered(photo:HTMLImageElement,id:number,globe=false) {
     const scale=globe ? .82 : 1
     fit(setup,condensed,((globe?111:64)-origin)/scale,72,cream,7,globe?708:766)
     fit(payoff,serif,((globe?906:940)-origin)/scale,globe?73:84,'#ffde91',6,globe?724:932)
+  }else if(lowCaption){
+    fit(setup,condensed,-41,58,cream,6,globe?780:904)
+    fit(payoff,serif,38,76,id===59?'#ffe3ee':id===66?'#b9eaff':'#ffde91',6,globe?716:936)
   }else if(style==='graded'){
     c.rotate(-.038)
     c.fillStyle='#fff9ea'
@@ -119,10 +123,10 @@ export function lettered(photo:HTMLImageElement,id:number,globe=false) {
     fit(setup,serif,-56,59,cream,6)
     fit(payoff,condensed,37,88,color,5)
   }else{
-    const color=id===46?'#ffc17b':id===47?'#b9eaff':id===58?'#7bd5ff':id===53?'#ffe3ee':'#ffde91'
+    const color=id===46?'#ffc17b':id===47?'#b9eaff':id===58?'#7bd5ff':id===53?'#ffe3ee':id===60?'#ff97cb':'#ffde91'
     fit(setup,condensed,-58,69,cream,5)
     fit(payoff,serif,42,104,color,4)
-    if(id===49||id===30||id===53){
+    if(id===49||id===30||id===53||id===60||id===61||id===63||id===64){
       ;['#ff3b47','#46cbff','#ffde49','#ff3b47','#39a8ff','#ffd250'].forEach((tone,i)=>{
         c.fillStyle=tone;c.beginPath();c.arc((i-2.5)*34,-117,7,0,Math.PI*2);c.fill()
       })

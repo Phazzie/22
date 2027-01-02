@@ -58,5 +58,13 @@ export const sceneNotes:string[] = [
   "Ask Nick Carter to sign your *NSYNC CD. AJ just noticed.",
   "You put Cher’s Alaïa in the dryer. Now it fits a Barbie.",
   "Cut the ribbon at Bros Over Clothes, right across from Brooke’s shop.",
-  "Call the sweater blue. Andy knows what Miranda’s about to say."
+  "Call the sweater blue. Andy knows what Miranda’s about to say.",
+  "Ross just said your name. Catch the bouquet while Rachel takes cover.",
+  "Marry Ross and Rachel in Vegas. Help him pronounce the bride’s name.",
+  "Hold the elevator while Ross and Chandler fight the couch.",
+  "Take Rachel’s Paris job before she’s even off the plane.",
+  "Take Gunther’s reserved seat. Rachel gets pager number 22.",
+  "Ask for Monica’s hair in front of Rachel.",
+  "Make Lucas point. Brooke and Peyton would like to know, too.",
+  "Explain to Allie why all 365 letters have your signature."
 ]

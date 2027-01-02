@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, Search, Shuffle, X } from 'lucide-react'
 import { tagline } from '../lib/lines'
-import { browseOrder, popScenes, scenes, treeHillScenes, newScenes, reactionScenes } from '../lib/scenes'
+import { browseOrder, popScenes, scenes, treeHillScenes, newScenes, reactionScenes, friendsScenes } from '../lib/scenes'
 import { sceneNotes } from '../lib/sceneNotes'
 import { hawksLines } from '../lib/hawks'
 import ScenePreview from './ScenePreview'
@@ -9,6 +9,7 @@ import './sceneBrowser.css'
 
 const shelves: Record<string, readonly number[]> = {
   All: browseOrder,
+  Friends: friendsScenes,
   Reactions: reactionScenes,
   New: newScenes,
   'One Tree Hill': treeHillScenes,
@@ -16,7 +17,7 @@ const shelves: Record<string, readonly number[]> = {
   Holidays: [1, 12, 17, 20, 32, 33, 46, 51, 54],
   'Wild cards': [18, 19, 20, 21, 22, 23, 24, 25],
   Throwbacks: [7, 8, 15, 16, ...popScenes],
-  'Night out': [0, 7, 8, 14, 15, 21, 33, 36, 41, 44, 51]
+  'Night out': [0, 7, 8, 14, 15, 21, 33, 36, 41, 44, 51, 60]
 }
 const aliases: Record<number,string> = {
   1:'Christmas Rudolph', 12:'Christmas Rudolph', 17:'Hallmark Christmas',
@@ -29,7 +30,11 @@ const aliases: Record<number,string> = {
   53:'Friends Jennifer Aniston Rachel Ross Emily London vows bride wedding',
   54:'Gretchen Weiners Wieners Regina Christmas candy canes Damian',
   55:'boy band BSB NSYNC Justin Timberlake CD album autographs AJ Nick',
-  56:'Alaia dress dryer Cher Dionne Beverly Hills',57:'boutique Brooke Peyton',58:'Andy Miranda blue cerulean Meryl Streep'
+  56:'Alaia dress dryer Cher Dionne Beverly Hills',57:'boutique Brooke Peyton',58:'Andy Miranda blue cerulean Meryl Streep',
+  59:'London wedding bride Emily bouquet toss',60:'wedding married Las Vegas chapel ink mustache',
+  61:'moving stairs pivot sofa',62:'finale France plane flight job airport Louis Vuitton',
+  63:'waitlist coffee sofa buzzer Gunther',64:'salon cut Monica hairstyle the Rachel',
+  65:'basketball state championship Lucas Scott Peyton Brooke',66:'the notebook mail rain allie love letters dock'
 }
 function normalize(text:string) {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -52,8 +57,8 @@ export default function SceneBrowser({ scene, onPick, onShuffle }:Props) {
   const [{filter, query}, setList] = useState(last)
   const [failed, setFailed] = useState(false)
   const words = normalize(query).split(' ').filter(Boolean)
-  const ids = browseOrder.filter(id =>
-    shelves[filter].includes(id) && words.every(word => index[id].some(part => part.startsWith(word)))
+  const ids = shelves[filter].filter(id =>
+    words.every(word => index[id].some(part => part.startsWith(word)))
   )
   if (words.length) {
     const priority = (id:number) => Number(normalize(scenes[id][0]).includes(words.join(' ')))
@@ -63,8 +68,11 @@ export default function SceneBrowser({ scene, onPick, onShuffle }:Props) {
     last = { filter, query }
     setList(last)
   }
-  const cardTitle=(id:number)=>filter==='One Tree Hill'?
-    (id===34?'River Court':scenes[id][0].split(' · ')[1]):scenes[id][0]
+  function cardTitle(id:number){
+    if(filter==='One Tree Hill')return id===34?'River Court':scenes[id][0].split(' · ')[1]
+    if(filter==='Friends')return id===30?'Central Perk':scenes[id][0].split(' · ')[1]
+    return scenes[id][0]
+  }
   return <section className="sceneBrowser" aria-label="Scene library">
     <div className="sceneSearch">
       <Search size={19} aria-hidden/>
@@ -73,7 +81,7 @@ export default function SceneBrowser({ scene, onPick, onShuffle }:Props) {
       {query && <button aria-label="Clear search" onClick={()=>update(filter,'')}><X size={18}/></button>}
     </div>
     <div className="sceneFilters" role="group" aria-label="Filter scenes">
-      {Object.keys(shelves).map(key=><button key={key} aria-label={key==='One Tree Hill'?'One Tree Hill scenes':undefined} aria-pressed={filter===key}
+      {Object.keys(shelves).map(key=><button key={key} aria-label={key==='One Tree Hill'||key==='Friends'?key+' scenes':undefined} aria-pressed={filter===key}
         onClick={()=>update(key,query)}>{key}</button>)}
     </div>
     <div className="sceneCount">

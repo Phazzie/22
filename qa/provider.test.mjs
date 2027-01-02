@@ -105,7 +105,7 @@ test('checks every bundled plate and never submits sealed bytes to the image pro
   const plates = new URL('../plates/', import.meta.url)
   const names = readdirSync(plates).filter(name => name.endsWith('.bin')).sort()
   // Git keeps the encrypted legacy 30.bin. The active Friends scene is served by the vault.
-  const files = Array.from({length:59},(_,i)=>i).flatMap(i=>[34,35].includes(i)?[]:i<36?[i+'.bin']:[i+'.bin','thumb-'+i+'.bin'])
+  const files = Array.from({length:67},(_,i)=>i).flatMap(i=>[34,35].includes(i)?[]:i<36?[i+'.bin']:[i+'.bin','thumb-'+i+'.bin'])
   assert.deepEqual(names,files.sort())
   for (const name of names) {
     const bytes = readFileSync(new URL(name, plates))
