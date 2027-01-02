@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import {
   Camera, Images, Settings2, Heart, X, Sparkles, Plus, Download, Share2, Trash2,
-  ImagePlus, ArrowLeft, Shuffle, LoaderCircle, ChevronDown, Clock3, LayoutGrid, RefreshCw, Check
+  ImagePlus, ArrowLeft, Clapperboard, ChevronRight, Shuffle, LoaderCircle, ChevronDown, Clock3, LayoutGrid, RefreshCw, Check
 } from 'lucide-react'
 import { lightFor, clockText, chooseScene, maySubmit } from '../lib/studio'
 import { backdrop, scenes } from '../lib/scenes'
@@ -18,7 +18,10 @@ import SceneBrowser from './SceneBrowser'
 import './flow.css'
 import type { Account } from './api'
 
-type Panel = '' | 'progress' | 'camera' | 'scenes' | 'saved' | 'settings' | 'review' | 'detail' | 'select' | 'remove' | 'extra' | 'signout'
+const MotionStudio = lazy(() => import('./MotionStudio').catch(() => ({
+  default: () => <p role="alert">Couldn’t load effects. Reconnect and reopen 22:22. Your portrait is still in Saved.</p>
+})))
+type Panel = '' | 'fx' | 'progress' | 'camera' | 'scenes' | 'saved' | 'settings' | 'review' | 'detail' | 'select' | 'remove' | 'extra' | 'signout'
 const money = (cents: number) => '$' + (cents / 100).toFixed(2)
 function budget(account: Account | null, error: string) {
   if (!account) return error || 'Checking your studio…'
@@ -85,7 +88,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     if (next === 'scenes' && panel !== 'select') sceneParent.current = panel === 'review' ? 'review' : ''
     if (next !== 'review') setTimeOpen(false)
     if (panel === 'scenes') sceneScroll.current = dialog.current?.scrollTop ?? 0
-    if (next !== 'detail' && next !== 'remove') {
+    if (next !== 'detail' && next !== 'remove' && next !== 'fx') {
       setResult(null)
       setOriginal(null)
       setGlobe('')
@@ -113,7 +116,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
   }
   const close = () => {
     if (!busy) open(panel === 'scenes' ? (sceneParent.current === 'review' && !source ? '' : sceneParent.current) : panel === 'camera' ? cameraParent.current :
-      panel === 'signout' ? 'settings' : panel === 'extra' ? 'review' : panel === 'remove' ? 'detail' : '')
+      panel === 'signout' ? 'settings' : panel === 'extra' ? 'review' : panel === 'remove' || panel === 'fx' ? 'detail' : '')
   }
 
   useEffect(() => {
@@ -298,7 +301,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
   const showJobs = tab === 'All' || tab === 'Portraits'
   const remote = showJobs ? account?.jobs.filter(j => !photos.some(p => p.id === j.id)) || [] : []
   const titles = {
-    '':'', camera:'Camera', saved:'Saved', settings:'Your studio', detail:result?.kind === 'source' ? 'Your photo' : scenes[result?.scene ?? 0][0],
+    '':'', fx:'Make it move', camera:'Camera', saved:'Saved', settings:'Your studio', detail:result?.kind === 'source' ? 'Your photo' : scenes[result?.scene ?? 0][0],
     remove:'Delete photo?', review:'Review your photo', scenes:'Choose a scene', select:source ? 'Change photo' : 'Add your photo',
     progress:pending ? 'Creating portrait…' : 'Portrait status',
     extra:'Second photo', signout:'Sign out and clear this gallery?'
@@ -320,7 +323,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     onClickCapture={e => {
       if (!e.detail) return
       guardTap(e)
-      if (!e.isPropagationStopped() && (e.target as Element).closest('.scenes button, .sceneCount button, .generate22, .thumbs button, .top button, .reviewPhotos button')) {
+      if (!e.isPropagationStopped() && (e.target as Element).closest('.scenes button, .sceneCount button, .motionLaunch, .generate22, .thumbs button, .top button, .reviewPhotos button')) {
         lastPick.current = {x:e.clientX,y:e.clientY,until:e.timeStamp+350}
       }
     }}>
@@ -352,6 +355,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     <dialog ref={dialog} data-panel={panel} aria-labelledby="title" onCancel={e => {e.preventDefault(); close()}} onClick={e => {if (e.target === dialog.current) close()}}>
       <div className="inside"><div inert={!!busy}>
         <div className="top">
+          {panel==='fx' && <button aria-label="Back to photo" onClick={pop('detail')}><ArrowLeft/></button>}
           {panel==='select' && <button aria-label="Back to scenes" onClick={pop('scenes')}><ArrowLeft/></button>}
           <h2 id="title">{titles[panel]}</h2><button aria-label="Close" onClick={close}><X/></button></div>
         {panel === 'camera' && <CameraView onCapture={f => void file(f)}
@@ -452,6 +456,8 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
             {p.favorite && <Heart fill="white"/>}</button>)}</div>
           <p className="note">Your saved photos and favorites stay on this device. AI portraits also have a private server copy.</p>
         </>}
+        {panel === 'fx' && result?.kind==='result' &&
+          <Suspense fallback={<p role="status">Opening effects…</p>}><MotionStudio data={result.data}/></Suspense>}
         {panel === 'detail' && result && <>
           {warning && <p role="status">{warning}</p>}
           <img className="hero" alt="Selected photo" src={format === 'original' && original ? original.data : out || result.data}/>
@@ -467,6 +473,10 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               setResult(photo)
             })}><Heart size={19} fill={result.favorite ? '#ffb968' : 'none'}/>{result.kind === 'source' && 'Favorite'}</button>
           </div>
+          {result.kind==='result' && format!=='original' &&
+            <button aria-label="Make it move" className="motionLaunch" onClick={pop('fx')}>
+              <Clapperboard size={21}/>Make it move <span>7s video</span><ChevronRight size={18}/>
+            </button>}
           {format === 'globe' && !globe && <p role="status">Preparing globe…</p>}
           {format === 'original' ? <p>Original photo for comparison</p> : <div className="row">
             <button className="tray" disabled={!out} onClick={() => {if (out) savePhoto(out, format === 'globe' ? '22-22-globe' : '22-22-photo')}}><Download/>Download</button>

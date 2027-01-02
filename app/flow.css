@@ -44,3 +44,6 @@ dialog[data-panel=review] .top,.confirm22{position:static;flex-shrink:0;box-shad
  dialog[data-panel=review] .inside>div:first-child{max-height:none}
  .reviewScroll{overflow:visible}
 }
+.motionLaunch{position:relative;display:flex;width:100%;min-height:56px;border:1px solid #ee73745c;background:radial-gradient(ellipse at 0% 100%,#74173770,transparent 70%),linear-gradient(120deg,#351326,#1e1831);border-radius:19px;gap:10px;margin:10px 0 8px;padding:8px 15px;font-weight:630;font-size:16px}
+.motionLaunch svg{color:#ff9c95}.motionLaunch span{font-size:13px;color:#f0b6d5;font-weight:500}
+.motionLaunch svg:last-child{margin-left:auto;color:#fae2e9}

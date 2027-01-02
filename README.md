@@ -2,6 +2,12 @@
 
 An invitation-only Android photo studio. Choose a scene in the globe, set the hour and add one or two original photos. A confirmed request sends the reference images followed by the actual scene to the OpenAI image edit API. Download the plain portrait or a decorative globe.
 
+## Motion effects
+
+Open any finished AI portrait, including a previously saved one, and choose **Make it move**. Orbit, Marker, Nova and Kari cash use the existing 1024-square image entirely on the device. Drag the time control to download a full-resolution PNG of any moment, or make a seven-second silent video at 24 fps. Chrome uses WebCodecs and prefers H.264 MP4, with VP8 WebM as a fallback. A compatible native share sheet adds Share video. Keep the app visible while exporting.
+
+The effects module loads on demand. Reduced motion starts on a still, and leaving the editor cancels work and releases its buffers. The animation, selected frame and video never replace the gallery record. Save files to keep them outside the editor. No new generation, upload, server job or allowance reservation is involved.
+
 ## Checks
 
 Use Node 24. Run `npm ci`, `npm run check`, `npm test` and `npm run build`. The optional mobile browser suite requires Playwright and a local Chromium executable, configured with CHROMIUM_PATH. Tests use synthetic identities. They never place a paid request. The database regression script uses a new database inside a transaction and rolls back.
