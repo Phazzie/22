@@ -169,17 +169,28 @@ function ready(scope:string) {
 }
 
 export async function listPhotos(scope:string):Promise<PhotoPreview[]> {
-  await ready(scope)
-  const rows:IndexedPreview[] = await run(scope,'readonly',(_,previews) => previews.index('scope').getAll(scope))
+  // New saves and deletions always touch both stores in the same transaction.
+  // Count the originals alongside the preview read. Only legacy galleries
+  // need to materialize and compare every key to find missing previews.
+  let count = 0
+  let rows:IndexedPreview[] = await run(scope,'readonly',(photos,previews) => {
+    const total = photos.index('scope').count(scope)
+    total.onsuccess = () => { count = total.result }
+    return previews.index('scope').getAll(scope)
+  })
+  if (count !== rows.length) {
+    await ready(scope)
+    rows = await run(scope,'readonly',(_,previews) => previews.index('scope').getAll(scope))
+  } else if (!indexing.has(scope)) indexing.set(scope,Promise.resolve())
   return rows.map(row=>row.preview).sort((a,b)=>b.created-a.created)
 }
 
 export async function savedSource(scope:string, data:string):Promise<Photo|undefined> {
   await ready(scope)
   const key = await fingerprint(data)
-  const found:IndexedPreview|undefined = await run(scope,'readonly',(_,previews) => previews.index('source').get([scope,key]))
-  if (!found) return
-  const item = await readPhoto(scope,found.id)
+  const found = await run(scope,'readonly',(_,previews) => previews.index('source').getKey([scope,key]))
+  if (!Array.isArray(found) || typeof found[1] !== 'string') return
+  const item = await readPhoto(scope,found[1])
   return item.kind==='source' && item.data===data ? item : undefined
 }
 
@@ -213,7 +224,9 @@ export async function deletePhoto(scope: string, id: string): Promise<void> {
 const smaller = 'This photo is too large to open safely. Use your camera’s standard resolution or choose a smaller copy.'
 const unreadable = 'This device can’t open that photo. For HEIC, export as JPEG in Photos and try again.'
 
-async function decode(file: File): Promise<{image: HTMLImageElement | ImageBitmap; release: () => void}> {
+type Decoded = { image: CanvasImageSource; width:number; height:number; release: () => void }
+
+async function decode(file: File): Promise<Decoded> {
   // Probe a detached image. The natural dimensions already reflect EXIF rotation.
   // Never allocate a canvas or ask for a full-sized bitmap just to measure it.
   const img = new Image()
@@ -242,10 +255,31 @@ async function decode(file: File): Promise<{image: HTMLImageElement | ImageBitma
     const w = img.naturalWidth, h = img.naturalHeight
     if (!w || !h) throw new Error(unreadable)
     if (w*h > 64_000_000 || Math.max(w,h) > 16384) throw new Error(smaller)
+    const scale = Math.min(1, 1024 / Math.max(w,h))
+    const width = Math.max(1, Math.round(w*scale))
+    const height = Math.max(1, Math.round(h*scale))
+    // Decode camera JPEGs at a native JPEG scale before allocating a bitmap.
+    // Request the next eighth above the final size so we never upscale a
+    // smaller decode. Draw the oriented frame straight into the export canvas.
+    if (w*h > 4_000_000 && /^image\/jpe?g$/i.test(file.type) && typeof ImageDecoder === 'function') {
+      let decoder: ImageDecoder | undefined
+      try {
+        const ratio = Math.ceil(8*scale)/8
+        decoder = new ImageDecoder({type:'image/jpeg',data:file.stream(),preferAnimation:false,
+          desiredWidth:Math.ceil(w*ratio),desiredHeight:Math.ceil(h*ratio)})
+        const {image} = await Promise.race([decoder.decode(),deadline])
+        if (image.displayWidth >= width && image.displayHeight >= height &&
+            Math.abs(image.displayWidth*h - image.displayHeight*w) <= w+h) {
+          release()
+          return {image,width,height,release:()=>image.close()}
+        }
+        image.close()
+      } catch (error) {
+        if (expired) throw error
+        // Unsupported decoder options or file type. Keep the bitmap fallback.
+      } finally { decoder?.close() }
+    }
     if (typeof createImageBitmap === 'function') {
-      const scale = Math.min(1, 1024 / Math.max(w,h))
-      const width = Math.max(1, Math.round(w*scale))
-      const height = Math.max(1, Math.round(h*scale))
       // A timed-out native decode can finish after the user has already retried.
       const request = createImageBitmap(img, {
         imageOrientation:'from-image', resizeWidth:width, resizeHeight:height, resizeQuality:'high'
@@ -256,7 +290,7 @@ async function decode(file: File): Promise<{image: HTMLImageElement | ImageBitma
       const bitmap = await Promise.race([request, deadline])
       if (bitmap && bitmap.width===width && bitmap.height===height) {
         release()
-        return {image: bitmap, release: () => bitmap.close()}
+        return {image: bitmap, width, height, release: () => bitmap.close()}
       }
       bitmap?.close()
     }
@@ -266,7 +300,7 @@ async function decode(file: File): Promise<{image: HTMLImageElement | ImageBitma
     if (typeof img.decode==='function') {
       await Promise.race([img.decode().catch(() => { throw new Error(unreadable) }), deadline])
     }
-    return {image: img, release}
+    return {image: img, width, height, release}
   } catch (error) {
     release()
     throw error
@@ -281,15 +315,12 @@ export async function preparePhoto(file: File): Promise<string> {
   const ok = /^image\/(jpe?g|png|webp|avif|heif|heic)$/i.test(file.type) ||
     ((!file.type || file.type === 'application/octet-stream') && /\.(jpe?g|png|webp|avif|heif|heic)$/i.test(file.name))
   if (!ok) throw new Error('Choose a JPEG, PNG, WebP, AVIF or HEIC photo.')
-  const {image, release} = await decode(file)
+  const {image, width, height, release} = await decode(file)
   let canvas: HTMLCanvasElement | undefined
   try {
-    const {width, height} = image
-    if (!width || !height) throw new Error('Couldn’t read that photo. Choose another one.')
-    const scale = Math.min(1, 1024 / Math.max(width, height))
     canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(width * scale))
-    canvas.height = Math.max(1, Math.round(height * scale))
+    canvas.width = width
+    canvas.height = height
     const context = canvas.getContext('2d', {alpha: false})
     if (!context) throw new Error('Close some other apps and try the photo again.')
     context.fillStyle = '#fff'

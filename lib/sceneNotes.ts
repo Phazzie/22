@@ -66,5 +66,7 @@ export const sceneNotes:string[] = [
   "Take Gunther’s reserved seat. Rachel gets pager number 22.",
   "Ask for Monica’s hair in front of Rachel.",
   "Make Lucas point. Brooke and Peyton would like to know, too.",
-  "Explain to Allie why all 365 letters have your signature."
+  "Meet Noah in the rain as Allie finally reads the name on the envelope.",
+  "Take the watch aboard USS Nevada as the lookout spots two planes over Pearl Harbor.",
+  "Take the gunner’s seat at a battleship’s anti-aircraft mount as the harbor erupts."
 ]

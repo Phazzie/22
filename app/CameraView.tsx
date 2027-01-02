@@ -1,5 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {Camera, ImagePlus, RefreshCw, SwitchCamera} from 'lucide-react'
+import {lightDevice} from './performance'
 import './camera.css'
 
 type Props = {onCapture:(file:File)=>void, onPhone:()=>void, onUpload:()=>void}
@@ -104,7 +105,10 @@ export default function CameraView({onCapture,onPhone,onUpload}:Props) {
         const media=await navigator.mediaDevices.getUserMedia({
           audio:false,video:{
             ...(request.id ? {deviceId:{exact:request.id}} : {facingMode:{ideal:'user'}}),
-            width:{ideal:1920},height:{ideal:1440}
+            // Keep the live preview above the 1024px reference size without
+            // buffering a 2.8 MP stream on small phones. Stills stay native.
+            ...(lightDevice ? {width:{ideal:1280},height:{ideal:960},frameRate:{ideal:20}}
+              : {width:{ideal:1920},height:{ideal:1440}})
           }
         })
         // getUserMedia cannot be aborted. A late permission must release its track.

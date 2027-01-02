@@ -3,19 +3,19 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {lines,tagline} from '../lib/lines.ts'
 import {sceneNotes} from '../lib/sceneNotes.ts'
-import {scenes,scenePrompt,browseOrder,popScenes,castScenes,neighbor,retiredScenes,newScenes,treeHillScenes,reactionScenes,weddingScenes,friendsScenes} from '../lib/scenes.ts'
+import {scenes,scenePrompt,browseOrder,popScenes,castScenes,neighbor,retiredScenes,newScenes,treeHillScenes,reactionScenes,weddingScenes,friendsScenes,friendsClues,friendsProgress} from '../lib/scenes.ts'
 
-test('67 permanent scene IDs, 59 playable, 31 new including 15 reactions and no retired scenes in navigation',()=>{
-  assert.equal(scenes.length,67)
-  assert.equal(sceneNotes.length,67)
-  assert.equal(browseOrder.length,59)
+test('69 permanent scene IDs, 61 playable, 33 new including 15 reactions and no retired scenes in navigation',()=>{
+  assert.equal(scenes.length,69)
+  assert.equal(sceneNotes.length,69)
+  assert.equal(browseOrder.length,61)
   assert.deepEqual(retiredScenes,[2,3,4,6,9,10,11,13])
   assert.deepEqual(treeHillScenes,[65,57,36,37,38,39,34])
-  assert.deepEqual([...newScenes].sort((a,b)=>a-b),Array.from({length:31},(_,i)=>i+36))
+  assert.deepEqual([...newScenes].sort((a,b)=>a-b),Array.from({length:33},(_,i)=>i+36))
   assert.equal(scenes[0][0],'Moonlit meadow')
-  assert.equal(browseOrder[0],35)
-  assert.deepEqual([...browseOrder,...retiredScenes].sort((a,b)=>a-b),Array.from({length:67},(_,i)=>i))
-  assert.equal(popScenes.length,39)
+  assert.equal(browseOrder[3],35)
+  assert.deepEqual([...browseOrder,...retiredScenes].sort((a,b)=>a-b),Array.from({length:69},(_,i)=>i))
+  assert.equal(popScenes.length,41)
   assert.deepEqual(popScenes.filter(i=>i<36).sort((a,b)=>a-b).map(i=>scenes[i][0]),['Mean Girls','Dawson’s Creek','TRL','Backstreet Boys','Friends','Clueless','One Tree Hill','The Mighty Ducks'])
   assert.deepEqual(castScenes.map(i=>scenes[i][0]),['Mall Rats ’99','He Owns the Tree Farm','We Both Do','Bingo Getaway','Who Shook It?','Halo Repair','Sign My Face','Rare Human','Bad Counsel','The Only One'])
   const signatures=['Burn Book','Dawson and Pacey','Carson Daly','Howie Dorough','Central Perk','Cher Horowitz','elf costume','2027','River Court','Gordon Bombay']
@@ -28,12 +28,12 @@ test('67 permanent scene IDs, 59 playable, 31 new including 15 reactions and no 
     if(id!==35)assert.match(tagline(id),/Kari/)
     assert.ok(scenePrompt(id,'Twilight').includes('uncaptioned'))
   }
-  assert.equal(Object.keys(lines).length,38)
-  assert.equal(new Set(Object.keys(lines).map(n=>tagline(Number(n)))).size,38)
+  assert.equal(Object.keys(lines).length,40)
+  assert.equal(new Set(Object.keys(lines).map(n=>tagline(Number(n)))).size,40)
   assert.deepEqual([...reactionScenes].sort((a,b)=>a-b),[52,53,54,55,56,57,58,59,60,61,62,63,64,65,66])
   assert.deepEqual(weddingScenes,[53,59,60])
   assert.deepEqual(friendsScenes.slice(0,3),weddingScenes)
-  assert.deepEqual(browseOrder.slice(1,4),weddingScenes)
+  assert.deepEqual(browseOrder.slice(0,3),weddingScenes)
   assert.deepEqual([...friendsScenes].sort((a,b)=>a-b),scenes.flatMap(([name],i)=>/^Friends(?: · |$)/.test(name)?[i]:[]))
   assert.equal(tagline(53),'I, Ross, take thee… Kari MFing Morrison.')
   assert.equal(tagline(59),'Kari caught the bouquet. Emily was aiming.')
@@ -100,4 +100,28 @@ test('the Android entrypoint stays standalone and never ships raw gallery assets
   assert.ok(!existsSync(file('segment')))
   const sw=readFileSync(file('sw.js'),'utf8')
   assert.ok(!sw.includes('/api/')&&!sw.includes('/sets/'))
+})
+
+test('wedding starts the same sequence in SQL, on the shelf and in globe navigation',()=>{
+  const sql=readFileSync(new URL('../db/studio.sql',import.meta.url),'utf8')
+  assert.ok(sql.includes('friends constant integer[] := array['+friendsScenes.join(',')+']'))
+  assert.equal(friendsScenes[0],53)
+  for (let i=0;i<=friendsScenes.length;i++){
+    const {next,step,playable,canPlay}=friendsProgress(friendsScenes.slice(0,i))
+    assert.equal(next,friendsScenes[i])
+    assert.equal(step,i)
+    for(const [n,scene] of friendsScenes.entries()){
+      assert.ok(friendsClues[scene]?.[1])
+      assert.equal(canPlay(scene),n<=i)
+    }
+    for(const id of playable){
+      assert.equal(neighbor(neighbor(id,1,playable),-1,playable),id)
+    }
+  }
+  assert.equal(friendsProgress([60,60,59]).next,53)
+  assert.equal(friendsProgress([60,60,59,53]).next,62)
+  assert.match(scenes[66][1],/Kari Morrison, the woman Noah Calhoun wrote all 365 letters to/)
+  assert.match(tagline(66),/talking to Kari/)
+  assert.match(scenes[67][1],/officer of the deck on USS Nevada/)
+  assert.match(scenes[68][1],/gunner.*anti-aircraft/)
 })

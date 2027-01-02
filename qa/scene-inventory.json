@@ -427,9 +427,23 @@
   },
   {
     "id": 66,
-    "name": "The Notebook · Return receipt",
-    "actionHash": "417f59b440770fdb99d31c9c491c10550ef132e5c9cc83d822927b9bdea9ca74",
+    "name": "The Notebook · Dear Kari",
+    "actionHash": "7082efe6821cb0bdb40c1bc69bb4edf4a3ca18c9dec836a99430148327df1782",
     "fileHash": "597ff021290d527200ec37f363cd56bd4677a4292cd75810b17f638d2e7c1423",
     "previewHash": "7aa1983d3385100ed68538d6ad320cf5c5dc18316985c838ebd10b9d4c4e22c2"
+  },
+  {
+    "id": 67,
+    "name": "Pearl Harbor · Officer of the deck",
+    "actionHash": "518591ff67b952ef4d8b9c9a9e7c67cb182a65367a68d205719e6eb6e64d98c4",
+    "fileHash": "a76dbe718128888d092265ad13d5b371400a5c11786f073cf1769c8d2768ec06",
+    "previewHash": "9efd79b8091156824da74efbaa4f48189a2f31a5f275925bff68f931aa335de9"
+  },
+  {
+    "id": 68,
+    "name": "Pearl Harbor · Take cover",
+    "actionHash": "0e36fba2264ec8bc33cbcf31e53d3fff8eca2487faa7d4cf5cf21decb619c5c9",
+    "fileHash": "a1d6445fc069227cd06decf55438f836e2527cdf690a9371ee8536900227f30c",
+    "previewHash": "5aa0642a13bd3d8b83435bdf981fca01ce2fe3420b3feb0cfb7a111840771fc2"
   }
 ]

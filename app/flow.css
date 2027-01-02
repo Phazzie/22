@@ -54,4 +54,5 @@ dialog[data-panel=review] .top,.confirm22{position:static;flex-shrink:0;box-shad
 .detailTabs button[aria-label=Favorite]:has(svg:only-child){flex:0 0 44px}
 .studio header .sceneName{overflow-wrap:anywhere}
 .studio header .sceneName svg{flex-shrink:0}
+.lightStudio dialog::backdrop{backdrop-filter:none;background:#06060bed}
 @media(max-width:365px){.detailTabs{gap:2px}.detailTabs button{font-size:12px}}

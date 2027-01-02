@@ -1,4 +1,5 @@
 import {useEffect, useRef} from 'react'
+import {lightDevice} from './performance'
 
 const tau = 2 * Math.PI
 const clamp = (v:number) => Math.max(0, Math.min(1, v))
@@ -37,19 +38,20 @@ function clearance(x:number,y:number) {
   return clamp((Math.min(top,left,right)-.59)*1.45)
 }
 
-export default function Snow({burst=0,portrait=false}:{burst?:number,portrait?:boolean}) {
+export default function Snow({burst=0,portrait=false,paused=false}:{burst?:number,portrait?:boolean,paused?:boolean}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const shake = useRef<()=>void>(()=>{})
   useEffect(()=>{
     const node = canvas.current
+    if (paused) return
     const ctx = node?.getContext('2d')
     if (!node || !ctx) return
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-    const small = navigator.hardwareConcurrency <= 4
+    const small = lightDevice || navigator.hardwareConcurrency <= 4
     const lights = ['#ecf7ff','#ffb532','#ff304e'].map(color=>light(color))
     const glints = ['#ffeab0','#ff5477','#d0edff'].map(color=>light(color,true))
     const rand = Math.random
-    const flakes = Array.from({length:small?110:176},(_,i)=>{
+    const flakes = Array.from({length:lightDevice?72:small?110:176},(_,i)=>{
       // Each flake orbits at a different depth and can only rise to its own glass ceiling.
       const r = Math.sqrt(.04+rand()*.91)
       const h = Math.sqrt(1-r*r), bottom = Math.min(h,floor)
@@ -116,9 +118,11 @@ export default function Snow({burst=0,portrait=false}:{burst?:number,portrait?:b
       else frame=requestAnimationFrame(tick)
     }
     function size() {
-      const side=Math.min(900,Math.max(1,Math.round(node!.clientWidth*Math.min(2,devicePixelRatio||1))))
-      if(node!.width===side && node!.height===side)return
-      node!.width=node!.height=side
+      // Only the transparent particle overlay scales down. The photograph
+      // and exported portraits retain their original resolution.
+      const dpr=Math.min(lightDevice?1.5:2,devicePixelRatio||1)
+      const side=Math.min(lightDevice?512:900,Math.max(1,Math.round(node!.clientWidth*dpr)))
+      if(node!.width!==side || node!.height!==side)node!.width=node!.height=side
       ctx!.setTransform(side/1254,0,0,side/1254,0,0)
       draw(0)
     }
@@ -143,7 +147,7 @@ export default function Snow({burst=0,portrait=false}:{burst?:number,portrait?:b
       reduced.removeEventListener('change',resume)
       document.removeEventListener('visibilitychange',resume)
     }
-  },[portrait])
+  },[portrait,paused])
   useEffect(()=>{shake.current()},[burst])
   return <canvas ref={canvas} aria-hidden="true"
     style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}}/>

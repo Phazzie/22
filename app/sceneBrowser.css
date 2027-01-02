@@ -45,3 +45,37 @@
  .sceneBrowser .sceneFilters{display:flex;overflow-x:auto;scrollbar-width:thin}
  .sceneBrowser .sceneFilters button{flex-shrink:0;padding-inline:12px;min-width:52px}
 }
+
+/* Keep the wedding and the next step legible at a 320px phone width. */
+.sceneBrowser .scenes .sceneWedding {
+ grid-column:1/-1;display:grid;grid-template-columns:42% minmax(0,1fr);
+ overflow:hidden;gap:0;background:radial-gradient(ellipse at 65% -50%,#983245,#421424 59%,#210e20);
+ border:2px solid #ffb37a;box-shadow:0 3px 18px #dc364326
+}
+.sceneBrowser .sceneWedding .scene-preview,.sceneBrowser .sceneWedding img {
+ width:100%;height:100%;object-fit:contain;aspect-ratio:auto;border-radius:0;border:none;outline:none!important
+}
+.sceneBrowser .scenes .weddingCopy{margin:0;padding:10px;white-space:normal;overflow:visible}
+.weddingCopy b{display:inline-block;background:#ffdc66;color:#361023;font:400 clamp(17px,5vw,22px)/1.1 Ink,cursive;
+ padding:3px 10px;border-radius:4px 10px 3px 6px;transform:rotate(-3deg);box-shadow:-3px 3px #e72844}
+.weddingCopy strong,.weddingCopy em{display:block;color:#fff6ee;text-wrap:balance}
+.weddingCopy strong{font-size:clamp(14px,3.8vw,18px);margin:10px 0 4px}
+.weddingCopy em{font:italic 600 clamp(14px,3.6vw,17px)/1.16 Georgia,serif;color:#ffe2ad}
+.weddingCopy small{display:flex;align-items:center;margin-top:7px;color:#ffd8db;font:650 12px/1.15 Arial,sans-serif}
+.sceneBrowser .scenes button:disabled{opacity:1;color:#c4c3ca}
+.episode{position:absolute;right:6px;top:7px;border-radius:12px;padding:5px 7px;background:#ffcb8e;color:#281410;
+ display:flex;gap:3px;align-items:center;font:700 12px/1 Arial,sans-serif;box-shadow:0 2px 8px #1006}
+.episode svg{stroke-width:2.4}
+.episode~.sceneMark{display:none}
+.friendsNext,.friendsDone{width:100%;border:1px solid #cf8774;border-radius:15px;padding:10px 13px;background:linear-gradient(112deg,#531a2b,#261624);color:#ffefd7}
+.friendsNext{justify-content:space-between;text-align:left;font-size:16px;font-weight:700;min-height:54px;margin:0 0 12px}
+.friendsNext small{display:block;color:#ffd092;font:600 13px/1.25 Arial,sans-serif;margin-bottom:4px}
+.detailTabs+.friendsNext{margin:6px 0}
+.sceneBrowser .scenes .mysteryTile {
+ display:grid;grid-template-columns:1fr auto;gap:4px;padding:10px 12px;
+ align-items:center;border:1px solid #423449;
+ background:radial-gradient(ellipse at 0% 0%,#372839,#1f1a28 74%);color:#e0c6a7
+}
+.mysteryTile b{font:400 30px/1 Ink,cursive;color:#ffd390}
+.mysteryTile svg{color:#e3cbb7}
+.sceneBrowser .scenes .mysteryTile span{grid-column:1/-1;font-size:12px;color:#e6d9e9;margin:4px 0}

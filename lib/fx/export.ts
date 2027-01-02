@@ -89,7 +89,7 @@ export function canRenderClip():boolean {
 }
 
 export async function renderClip(draw:(ctx:CanvasRenderingContext2D,t:number)=>void,
-  signal:AbortSignal, progress:(fraction:number)=>void):Promise<File> {
+  signal:AbortSignal, progress:(fraction:number)=>void, maxQueued:1|3=3):Promise<File> {
   if(!canRenderClip())throw Error('Video export needs a recent browser. Try Chrome or save a still photo.')
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=side
@@ -141,7 +141,7 @@ export async function renderClip(draw:(ctx:CanvasRenderingContext2D,t:number)=>v
           check()
           // Bound outstanding raw frames, and let the browser paint and handle Cancel.
           const start=performance.now()
-          while(encoder.encodeQueueSize>=3&&!failed){
+          while(encoder.encodeQueueSize>=maxQueued&&!failed){
             if(performance.now()-start>12000)throw Error('Encoder stalled')
             await pause(8)
             check()

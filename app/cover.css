@@ -74,3 +74,9 @@
  .entrance .entrance-access{grid-column:2;grid-row:3/5;justify-self:center}
 }
 @media(prefers-reduced-motion:reduce){.km-glass .km-photo{transition:none}.km-comet{display:none}}
+/* Keep the artwork and tap effects. Avoid a full moving clipping mask and
+   continuously filtered SVG layers while input and image decoding compete. */
+.entrance-light .km-glass .km-current{animation:none;transition:opacity .38s ease}
+.entrance-light .km-orbit .km-haze,.entrance-light .km-orbit .km-comet{filter:none}
+.entrance-light .km-orbit .km-haze{opacity:.25}
+.entrance-light .km-orbit .km-comet{animation-iteration-count:1}

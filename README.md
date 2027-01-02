@@ -4,11 +4,19 @@ An invitation-only Android photo studio. Choose a scene in the globe, set the ho
 
 ## The scene library
 
-The directory shows 59 scenes. Friends opens with the three wedding scenes in story order. Search for wedding within Friends to see just those three. The shelf also lists the Paris job, Pivot!, The haircut, Table for one, Front and back, The last fry and Central Perk. Reactions includes the first seven [reaction shots](REACTIONS.md) plus eight new scenes. New lists all 31 recent additions. One Tree Hill adds Be specific to the six existing scenes. A scene tap selects a reference and opens photo selection or review. Only Generate photo can start a paid edit.
+The library has 61 active scenes. Start Friends at the London wedding marked PICK ME!!!. Each successful portrait unlocks the next episode. Other shelves, searches, globe navigation and shuffle omit locked episodes. Each new episode shows a clue until the finished portrait reveals its caption. Replays stay available. The next-episode button opens photo selection or review. Only Generate photo can start a paid edit.
 
-For 38 pop culture scenes, Poster typesets a local version of the portrait with the lines from lib/lines.ts. Clean gives the untouched AI result, Globe fits the caption inside the glass, and Original shows the source when available. The original Hawks treatment is unchanged. Saving or switching formats does not reserve a new edit.
+Progress is scoped to the guest or owner in the private gallery. The first unfinished entry in friendsScenes is the next one. Past successes count when the earlier episodes are finished. The database checks all prerequisites again at reservation time. Deleting a finished portrait retains credit. Failed, pending, uncertain and reviewed attempts cannot earn credit.
 
-Permanent scene IDs run from 0 through 66. Eight generic scenes are retired from selection. Old jobs retain their IDs, captions and access to saved results. To upgrade a deployment apply the jobs constraint and studio22 RPC from db/studio.sql before releasing the new client. Full photos and 320px previews for IDs 36–66 are sealed separately under plates with labels scene/ID and preview/ID. Only authenticated requests can read those assets. The old preview table only covers IDs 0–35.
+Search for Pearl Harbor to choose officer of the deck or anti-aircraft gunner. Both are fictional portraits. The Notebook places Kari on the dock as the recipient of Noah’s letters.
+
+For 40 pop culture scenes, Poster typesets a local version of the portrait with the lines from lib/lines.ts. Clean gives the untouched AI result, Globe fits the caption inside the glass, and Original shows the source when available. The original Hawks treatment is unchanged. Saving or switching formats does not reserve a new edit.
+
+Permanent scene IDs run from 0 through 68. Eight generic scenes are retired from selection. Old jobs retain their IDs, captions and access to saved results. To upgrade a deployment apply the jobs constraint, removed_success column and studio22 RPC from db/studio.sql before releasing the new client. Full photos and 320px previews for IDs 36–68 are sealed separately under plates with labels scene/ID and preview/ID. Only authenticated requests can read those assets. The old preview table only covers IDs 0–35.
+
+## Lower-memory phones
+
+On phones reporting up to 4 GB of memory, Android phones without a memory estimate and Moto G Play devices, the editor uses a smaller globe preview and releases its drawing surfaces when covered. Returning users resume directly. Camera stills, AI requests, posters, globes and video exports retain their normal dimensions. The light Android test uses a simulated 4032 × 3024 camera image and throttled Chromium.
 
 ## Motion effects
 

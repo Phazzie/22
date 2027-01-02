@@ -1,8 +1,9 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {SkipForward} from 'lucide-react'
+import {lightDevice} from './performance'
 import './reel.css'
 
-export default function Reel({active,onDone}:{active:boolean,onDone:()=>void}) {
+export default function Reel({active,loadStrip,onDone}:{active:boolean,loadStrip:boolean,onDone:()=>void}) {
   const root=useRef<HTMLElement>(null)
   const finished=useRef(false)
   const done=useRef(onDone)
@@ -31,8 +32,11 @@ export default function Reel({active,onDone}:{active:boolean,onDone:()=>void}) {
       if(!loaded(hero)){finish();return}
       setTake(images.every(loaded)?'full':'portrait')
     }
-    const timeout=window.setTimeout(ready,6500)
-    void Promise.allSettled(images.map(im=>im.decode())).then(ready)
+    // On small phones the two archive shots are optional if still loading.
+    // Never wait for their network round trips once the star is ready.
+    const timeout=window.setTimeout(ready,lightDevice?1600:6500)
+    const frames=lightDevice ? [hero] : images
+    void Promise.allSettled(frames.map(im=>im.decode())).then(ready)
     const close=()=>{if(document.hidden)finish()}
     document.addEventListener('visibilitychange',close)
     return ()=>{
@@ -60,17 +64,17 @@ export default function Reel({active,onDone}:{active:boolean,onDone:()=>void}) {
     <div className="reel-stage">
       <div className="reel-poster">
         <div className="reel-photo">
-          <img className="reel-star" src="/api/scene?feature=star" fetchPriority="high"
+          <img className="reel-star" src="/api/scene?feature=star" fetchPriority="high" decoding="async"
             alt="Kari grinning with three fish and signing 22 on the glass."/>
         </div>
         <h1 className="reel-signature">
           <span>Kari <em>MFing</em></span>{' '}<span>Morrison</span>
         </h1>
       </div>
-      <div className="reel-strip" aria-hidden="true">
-        <div><img src="/api/scene?feature=coffee" alt=""/></div>
-        <div><img src="/api/scene?feature=juice" alt=""/></div>
-      </div>
+      {loadStrip && take!=='portrait' && <div className="reel-strip" aria-hidden="true">
+        <div><img src="/api/scene?feature=coffee" decoding="async" alt=""/></div>
+        <div><img src="/api/scene?feature=juice" decoding="async" alt=""/></div>
+      </div>}
     </div>
   </section>
 }

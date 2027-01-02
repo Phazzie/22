@@ -296,6 +296,14 @@ function snowfall(c:Ctx,phase:number,motion:number) {
 
 interface Stage { layer:HTMLCanvasElement; src:string; photo:Photo; key:string }
 const stages = new WeakMap<HTMLCanvasElement, Stage>();
+export function releaseGlobe(canvas:HTMLCanvasElement) {
+  const stage=stages.get(canvas)
+  if(stage) {
+    stage.layer.width=stage.layer.height=0
+    stages.delete(canvas)
+  }
+  canvas.width=canvas.height=0
+}
 function prepare(layer:HTMLCanvasElement, photo:Photo,hour:number,zoom:number,panX:number,panY:number,finished:boolean,showSky:boolean) {
   const c=layer.getContext('2d');
   if(!c)return;
@@ -324,6 +332,7 @@ function prepare(layer:HTMLCanvasElement, photo:Photo,hour:number,zoom:number,pa
       c.drawImage(source,X*(1-s),Y*(1-s),1000*s,1100*s);
       c.restore();
     }
+    source.width=source.height=0;
   }
   glass(c,hour,showSky);
   c.restore();

@@ -1,15 +1,17 @@
 import { Component, type ReactNode, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { session, type Session } from './session'
+import { lightDevice } from './performance'
 import Entrance from './Entrance'
 import Launch from './Launch'
 import './globals.css'
 
-const Studio = lazy(() => import('./Studio').catch(() => ({
+const loadStudio = () => import('./Studio').catch(() => ({
   default: () => <main><section className="gate"><h1 className="studioBrand">Studio <span>22</span></h1>
     <p role="alert">Couldn’t load the editor. Check your connection and reopen Studio 22.</p>
     <a className="primary" href="/">Reload studio</a></section></main>
-})))
+}))
+const Studio = lazy(loadStudio)
 
 if ('serviceWorker' in navigator && window.isSecureContext && import.meta.env.PROD) {
   void navigator.serviceWorker.register('/sw.js').catch(() => {})
@@ -31,7 +33,8 @@ function Opening() {
 }
 
 function App() {
-  const [intro,setIntro] = useState(false)
+  const [intro,setIntro] = useState<'entry'|'replay'|null>(null)
+  const [checking,setChecking] = useState(lightDevice)
   const [user,setUser] = useState<Session | null>(null)
   const [waiting,setWaiting] = useState(true)
   const [message,setMessage] = useState('')
@@ -49,8 +52,11 @@ function App() {
       if (current) {
         if (invite) try { localStorage.setItem('22:22.lock', crypto.randomUUID()) } catch { /* storage unavailable */ }
         const firstVisit = (()=>{try {return !sessionStorage.getItem('22:22.intro.v2')}catch{return !!invite}})()
-        if (!current.admin && (invite||firstVisit) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          setIntro(true)
+        // Returning on a small phone should take the user straight to their
+        // studio, especially after Android has reclaimed a background tab.
+        if (!current.admin && (invite||(!lightDevice&&firstVisit)) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          if (lightDevice) void loadStudio()
+          setIntro('entry')
           try {sessionStorage.setItem('22:22.intro.v2','1')}catch{/* ignore blocked storage */}
         }
         setUser(current)
@@ -60,6 +66,7 @@ function App() {
       setMessage((err as Error).message)
     } finally {
       active.current = false
+      setChecking(false)
       setWaiting(false)
     }
   }
@@ -68,13 +75,13 @@ function App() {
     delete window.studioInvite
     const expired = () => {
       ++revision.current
-      setIntro(false)
+      setIntro(null)
       setUser(null)
       setMessage('Your session ended. Enter your access code again and allow cookies for this site.')
     }
     const signedOut = (event: Event) => {
       ++revision.current
-      setIntro(false)
+      setIntro(null)
       setUser(null)
       setMessage((event as CustomEvent<string>).detail || '')
     }
@@ -110,8 +117,13 @@ function App() {
       window.removeEventListener('pageshow', restored)
     }
   }, [])
-  if (user) return <><div inert={intro}><Suspense fallback={<Opening/>}><Studio key={user.scope} scope={user.scope} replay={()=>setIntro(true)}/></Suspense></div>
-    {intro&&<Launch onDone={()=>setIntro(false)}/>}</>
+  // Check an existing session before decoding the public cover gallery.
+  if (checking) return <Opening/>
+  // Warm the editor module during first entry without running the globe or
+  // loading the gallery underneath the reel. Manual replay keeps edits intact.
+  if (user) return <>
+    {(!lightDevice || intro!=='entry') && <div inert={!!intro}><Suspense fallback={<Opening/>}><Studio key={user.scope} scope={user.scope} replay={()=>setIntro('replay')}/></Suspense></div>}
+    {intro&&<Launch onDone={()=>setIntro(null)}/>}</>
   return <Entrance waiting={waiting} message={message} enter={code=>void enter(code)}/>
 }
 

@@ -9,7 +9,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { build } from 'vite'
 import {guestFixture} from './guest-fixture.mjs'
-import {reactionScenes, scenes as catalog} from '../lib/scenes.ts'
+import {browseOrder, friendsScenes, friendsTitle, reactionScenes, scenes as catalog} from '../lib/scenes.ts'
 
 let chromium
 try { chromium = createRequire(import.meta.url)('playwright').chromium } catch {}
@@ -21,10 +21,11 @@ const key = () => randomBytes(32).toString('base64url')
 const hash = (s, enc) => createHash('sha256').update(s).digest(enc)
 const digest = code => hash(hash(code,'base64url'),'hex')
 
-async function runLocal(t) {
-  const guest = key(), owner = key()
+// Node caches the imported authentication modules. Keep their synthetic
+// credentials stable within this process, with fresh state and browser per test.
+const guest = key(), owner = key(), alias = guestFixture(guest)
+async function runLocal(t, guestProgress = []) {
   const fixture = {guest:digest(guest), owner:digest(owner)}
-  const alias=guestFixture(guest)
   const entry=new URL('../.server-build/server/entry.json',import.meta.url).href
   const access = new URL('../.server-build/server/access.json', import.meta.url).href
   const hooks = registerHooks({
@@ -45,6 +46,7 @@ async function runLocal(t) {
     files.set('/'+file,readFileSync(new URL('../public/'+file,import.meta.url)))
   }
   const state = {guest,owner,alias:alias.formatted, connected:true, available:200, paused:false, expire:false, calls:[], jobs:[], mode:'done'}
+  const progress = {guest:new Set(guestProgress), owner:new Set()}
   const errors = []
   async function handle(req) {
     const url = new URL(req.url)
@@ -61,6 +63,10 @@ async function runLocal(t) {
     if (profile instanceof Response) return profile
     if (state.expire) return privateJSON({},401)
     const jobs = state.jobs.filter(j=>j.scope===profile.scope)
+    const completed = profile.admin ? progress.owner : progress.guest
+    for (const job of jobs) {
+      if (job.state==='done' && friendsScenes.includes(job.scene)) completed.add(job.scene)
+    }
     if (req.method === 'GET') {
       if (url.searchParams.has('id')) {
         if (state.failOneRetrieval) {
@@ -70,7 +76,7 @@ async function runLocal(t) {
         const item = jobs.find(j=>j.id === url.searchParams.get('id') && j.state==='done')
         return item ? privateJSON({id:item.id,data:state.result}) : privateJSON({},404)
       }
-      return privateJSON({jobs,admin:profile.admin,connected:state.connected,paused:state.paused,
+      return privateJSON({jobs,completedFriends:[...completed],admin:profile.admin,connected:state.connected,paused:state.paused,
         price:40,limit:200,available:state.available})
     }
     const body = await req.json()
@@ -90,7 +96,7 @@ async function runLocal(t) {
     }
     state.calls.push(body)
     const job = {id:body.id, scene:body.scene, minute:body.minute, cost:40, created:Date.now(),
-      scope:profile.scope, state:state.mode === 'dropped' ? 'pending' : state.mode}
+      scope:profile.scope, state:state.mode === 'dropped' ? 'pending' : state.mode === 'accepted' ? 'done' : state.mode}
     state.jobs.push(job)
     if (state.mode==='failed') return privateJSON({error:'Photo service declined.'},422)
     if (state.mode==='dropped') return null
@@ -146,7 +152,7 @@ async function runLocal(t) {
 }
 
 test('private Android workflow in Chromium with synthetic camera, scene and studio replies', {skip,timeout:120000}, async t=>{
-  const {state,context,page,errors,upload}=await runLocal(t)
+  const {state,context,page,errors,upload}=await runLocal(t, friendsScenes)
   // Exercise Android native capture fallback when inline media is unavailable.
   await page.addInitScript(()=>Object.defineProperty(navigator,'mediaDevices',{value:undefined,configurable:true}))
   const btn=(name,root=page)=>root.getByRole('button',{name,exact:true})
@@ -236,7 +242,7 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await tap('Browse scenes')
   await fit('Scenes')
   const cards=dialog.locator('.scenes button')
-  assert.equal(await cards.count(),59)
+  assert.equal(await cards.count(),61)
   await tap('Friends scenes')
   assert.equal(await cards.count(),10)
   const reactSearch=page.getByRole('searchbox')
@@ -265,10 +271,14 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   assert.match(await page.locator('.lookTitle h3').innerText(),/^One Tree Hill/)
   await tap('Back to scenes')
   await tap('New')
-  assert.equal(await cards.count(),31)
+  assert.equal(await cards.count(),33)
   await tap('Pop culture')
-  assert.equal(await cards.count(),39)
+  assert.equal(await cards.count(),41)
   await tap('All')
+  await reactSearch.fill('pearl harbor')
+  assert.equal(await cards.count(),2)
+  await tap('Clear search')
+  assert.match(await btn(catalog[66][0],dialog).locator('.sceneLine').innerText(),/\bKari\b/)
   for(const [name,id] of [['The Mighty Ducks',35],['One Tree Hill · TRIC',36],['One Tree Hill',34],['Friends',30],['Mean Girls · Talent show',51],...reactionScenes.map(id=>[catalog[id][0],id])]){
 
     const tile=btn(name,dialog)
@@ -505,5 +515,197 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await tap('Saved')
   await page.getByAltText('Saved photo').waitFor()
   assert.equal(await portrait.count(),2)
+  assert.deepEqual(errors,[])
+})
+
+test('Friends starts with the London wedding and unlocks one scene per successful portrait', {skip,timeout:120000}, async t=>{
+  const {state,page,errors,upload}=await runLocal(t)
+  const btn=name=>page.getByRole('button',{name,exact:true})
+  const tap=name=>btn(name).click()
+  const card=id=>page.getByRole('dialog').getByRole('button',{name:friendsTitle(id),exact:true})
+  const search=page.getByRole('searchbox')
+  const cards=page.locator('.scenes button')
+  const checkShelf=async completed=>{
+    await tap('Friends scenes')
+    const orderExpected=friendsScenes.map((id,i)=>i<completed ? catalog[id][0] :
+      i===completed ? friendsTitle(id) : 'Friends · Episode '+String(i+1).padStart(2,'0'))
+    await btn(orderExpected.at(Math.min(completed,friendsScenes.length-1))).and(page.locator('.scenes button:enabled')).waitFor()
+    const order=await cards.evaluateAll(tiles=>tiles.map(tile=>tile.getAttribute('aria-label')))
+    assert.deepEqual(order,orderExpected)
+    for(const [i,id] of friendsScenes.entries()) assert.equal(await cards.nth(i).isEnabled(),i<=completed,catalog[id][0])
+    assert.equal(await page.locator('.scenes button:disabled :is(img,.sceneLine)').count(),0)
+    if (completed===0) {
+      assert.match(await card(53).innerText(),/PICK ME!!!/)
+      assert.doesNotMatch(await page.locator('.sceneBrowser').textContent(),/Kari MFing Morrison\.|Emily was aiming|RAY\. CHEL\./)
+    }
+  }
+  const generate=async()=>{
+    // Wait out the studio's 350 ms double-tap protection. A short screen
+    // can place Generate directly under the previously tapped control.
+    await page.waitForTimeout(400)
+    await tap('Generate photo')
+  }
+  assert.deepEqual(friendsScenes.slice(0,3),[53,59,60])
+  assert.equal(friendsTitle(53),'Friends · London wedding')
+  await page.goto(state.base+'/')
+  await page.getByLabel('Access code',{exact:true}).fill(state.alias)
+  await tap('Open studio')
+  await tap('Browse scenes')
+  assert.equal(await cards.count(),61-(friendsScenes.length-1))
+  await search.fill('wedding')
+  assert.equal(await card(53).isEnabled(),true)
+  assert.equal(await cards.filter({hasText:/Friends/}).count(),1)
+  await tap('Reactions')
+  assert.equal(await cards.count(),1)
+  await search.fill('Emily was aiming')
+  assert.equal(await cards.count(),0)
+  await tap('Clear search')
+  await checkShelf(0)
+  await card(53).click()
+  assert.doesNotMatch(await page.locator('dialog').textContent(),/Kari MFing Morrison\./)
+  await tap('Close')
+  // The globe's arrows share the same availability as the scene picker.
+  await tap('Next scene')
+  const afterWedding=browseOrder.slice(browseOrder.indexOf(53)+1).find(id=>!friendsScenes.includes(id))
+  assert.equal(await page.locator('.sceneName').innerText(),catalog[afterWedding][0])
+  await tap('Previous scene')
+  assert.equal(await page.locator('.sceneName').innerText(),friendsTitle(53))
+  assert.equal(state.calls.length,0)
+  await upload(btn('Upload'))
+  await tap('Save for reuse')
+  await page.getByRole('dialog').getByRole('button',{name:'Saved',exact:true}).waitFor()
+  const photo=await page.getByAltText('Original photo').getAttribute('src')
+  state.mode='failed'
+  await generate()
+  await page.getByText('Photo service declined.').waitFor()
+  await tap('Close')
+  await tap('Browse scenes')
+  await checkShelf(0)
+  await card(53).click()
+
+  // Match production's 202 response followed by a completed status and GET.
+  state.mode='accepted'
+  for (const [i,id] of friendsScenes.entries()) {
+    await page.locator('.generate22:enabled').waitFor()
+    assert.equal(await page.getByAltText('Scene reference').getAttribute('src'),'/sets/'+id+'.webp')
+    assert.equal(await page.getByAltText('Original photo').getAttribute('src'),photo)
+    assert.equal(state.calls.length,i+1,'Opening the next scene must never queue a paid edit')
+    if (!i) assert.doesNotMatch(await page.locator('dialog').textContent(),/Kari MFing Morrison\./)
+    await generate()
+    await page.getByAltText('Selected photo').waitFor()
+    if (!i) assert.match(await page.locator('.hero').getAttribute('aria-description'),/Kari MFing Morrison\./)
+    assert.equal(state.calls.at(-1).scene,id)
+    if (i===friendsScenes.length-1) {
+      assert.equal(await btn('Next Friends scene').count(),0)
+      break
+    }
+    await btn('Next Friends scene').waitFor()
+    if (i===1) {
+      // Deleting the only bouquet portrait must leave Vegas unlocked, even
+      // after a reload when the app has to fetch progress again.
+      await tap('Delete')
+      await tap('Delete permanently')
+      await page.locator('dialog[data-panel=saved]').waitFor()
+      await page.reload()
+      await btn('Your photo').waitFor()
+      await tap('Browse scenes')
+      await checkShelf(2)
+      await card(60).click()
+    } else {
+      await page.waitForTimeout(400)
+      await tap('Next Friends scene')
+      if (!i) {
+        await page.waitForTimeout(400)
+        await tap('Change scene')
+        await checkShelf(1)
+        await card(59).click()
+      }
+    }
+  }
+  await tap('Close')
+  await tap('Browse scenes')
+  await checkShelf(friendsScenes.length)
+  assert.deepEqual(state.calls.map(request=>request.scene),[53,...friendsScenes])
+  assert.deepEqual(errors,[])
+})
+
+test('light Android path releases the globe, opens a large camera still and keeps full-size exports', {skip,timeout:90000}, async t=>{
+  const {state,page,context,errors}=await runLocal(t)
+  page.setDefaultTimeout(16000)
+  const btn=name=>page.getByRole('button',{name,exact:true})
+  const tap=name=>btn(name).click()
+  const cdp=await context.newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate',{rate:3})
+  await page.setViewportSize({width:360,height:800})
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'deviceMemory',{value:4})
+    Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (Linux; Android 14; moto g play - 2024) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36'})
+    Object.defineProperty(navigator,'mediaDevices',{value:{
+      getUserMedia:async constraints=>{
+        window.settings=constraints.video
+        const c=document.createElement('canvas')
+        c.width=1280;c.height=960
+        const ctx=c.getContext('2d')
+        const media=c.captureStream(10)
+        window.track=media.getVideoTracks()[0]
+        const timer=setInterval(()=>{
+          if(window.track.readyState==='ended'){clearInterval(timer);c.width=c.height=0;return}
+          ctx.fillStyle='#482c3c';ctx.fillRect(0,0,1280,960)
+        },100)
+        return media
+      }
+    }})
+    window.ImageCapture=class {
+      async takePhoto(){
+        const c=document.createElement('canvas')
+        c.width=4032;c.height=3024
+        c.getContext('2d').fillRect(0,0,4032,3024)
+        const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.94))
+        c.width=c.height=0
+        return blob
+      }
+    }
+  })
+  await page.goto(state.base+'/')
+  await page.getByLabel('Access code',{exact:true}).fill(state.alias)
+  await tap('Open studio')
+  const home=()=>page.waitForFunction(()=>document.querySelector('.orb canvas')?.style.opacity==='1' && document.querySelector('.orb canvas').width===480)
+  await home()
+  await tap('Browse scenes')
+  await page.waitForFunction(()=>document.querySelector('.orb canvas').width===0)
+  await tap(friendsTitle(53))
+  await page.waitForTimeout(410)
+  await tap('Take photo')
+  await page.locator('.capture22-shutter .primary:enabled').waitFor()
+  assert.equal(await page.evaluate(()=>window.settings.width.ideal),1280)
+  await tap('Take photo')
+  await page.locator('.generate22:enabled').waitFor()
+  assert.equal(await page.evaluate(()=>window.track.readyState),'ended')
+  const size=locator=>locator.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]})
+  assert.deepEqual(await size(page.getByAltText('Original photo')),[1024,768])
+  await tap('Save for reuse')
+  await page.getByRole('dialog').getByRole('button',{name:'Saved',exact:true}).waitFor()
+  state.mode='accepted'
+  await tap('Generate photo')
+  const ready=()=>page.locator('button.tray:enabled').filter({hasText:'Download'}).waitFor()
+  await ready()
+  const result=page.locator('.hero')
+  assert.deepEqual(await size(result),[1024,1024])
+  assert.match(await result.getAttribute('aria-description'),/Kari MFing Morrison/)
+  await tap('Globe')
+  await ready()
+  assert.deepEqual(await size(result),[1200,1320])
+  await tap('Poster')
+  await ready()
+  assert.deepEqual(await size(result),[1024,1024])
+  await tap('Close')
+  await home()
+  const paths=[]
+  page.on('request',req=>paths.push(new URL(req.url()).pathname))
+  await page.reload()
+  await home()
+  await btn('Your photo').waitFor()
+  assert.equal(paths.includes('/api/cover'),false)
+  assert.equal(state.calls.length,1)
   assert.deepEqual(errors,[])
 })

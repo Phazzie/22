@@ -66,17 +66,44 @@ export const scenes = [
  ["Friends · Table for one","At Central Perk, sit the guest in the middle of the orange couch, in an emerald cardigan with a big latte. Let Gunther’s welcoming hand overlap her sleeve naturally. Keep his adoring smile and RESERVED sign on the left. Preserve Rachel Green’s insulted expression as she grips the glowing pager marked 22 on the right. Keep both props visible and match the warm cafe lights."],
  ["Friends · The haircut","Seat the guest at center in the salon chair with the black cutting cape around her shoulders. Have her point to Monica Geller’s short dark bob on the left to request that haircut. The guest’s own hair is still uncut and unchanged. Retain Monica’s delight and Rachel Green’s horrified expression as she clutches a lock of her famous layered hair. Match the warm vanity bulbs."],
  ["One Tree Hill · Be specific","At the Ravens championship celebration, put the guest in the gap just left of center, behind Lucas Scott’s pointing hand. He has declared his love and she made him point. Dress her in a navy Ravens 22 warm-up jacket. Keep his white number 3 jersey, the pointing finger aimed toward the guest, Brooke Davis and Peyton Sawyer exchanging skeptical looks, the hoop, arena lights and confetti. Keep all four faces clear."],
- ["The Notebook · Return receipt","On the rain-soaked dock, place the guest in the opening between Noah Calhoun and Allie Hamilton just behind the mailbag of 365 letters. She signed for every one. Dress her in a wet mustard 1940s raincoat with the hood down and a pencil tucked into the breast pocket. Keep Noah’s disbelief, Allie brandishing the envelope, the bundled letters, rowboat and backlit rain. Match wet hair and fabric to the weather."],
+ ["The Notebook · Dear Kari","The guest is Kari Morrison, the woman Noah Calhoun wrote all 365 letters to. On the rain-soaked dock place her between Noah and Allie Hamilton, facing Noah at close range. He is looking straight into Kari’s eyes, earnestly confessing his love to HER. She holds a bundle of his letters close to her heart. On the envelope turned toward camera write only ‘Miss Kari Morrison’ in period cursive. Allie has just realized her mistake. Keep her incredulous look, the rowboat, letters and backlit rain. Put Kari in a wet oxblood 1940s dress, hair wet to match the rain."],
+ ["Pearl Harbor · Officer of the deck","In this fictional December 7, 1941 portrait, the guest is the officer of the deck on USS Nevada (BB-36). Put her waist up on the bridge wing, center, wearing a period khaki naval officer’s shirt with collar insignia and a white combination cap with black visor and gold naval device. She has the deck and the conn. The lookout on the left is reporting the approaching aircraft to her. She turns toward the sound, alert and composed, hand on the rail. Preserve the ship’s nameplate, voice pipe and distant planes. Match the dawn rim light."],
+ ["Pearl Harbor · Take cover","In this fictional Pearl Harbor portrait the guest is the gunner on a battleship’s open 5-inch anti-aircraft mount. Seat her at the vacant gunner’s station just right of the breech, waist up. Show her hand gripping the existing wheel, shoulder turned toward the gun and unobstructed face looking up past the sight in three-quarter profile. Give her a shallow brimmed steel helmet, blue chambray shirt with sleeves rolled up and a smudge of soot. Keep the separate loader at frame right, gun, aircraft and distant smoke. Match the warm rim light. No injuries."],
 ] as const
 
 // Retain legacy IDs to display past portraits. Only the collections below are selectable.
 export const retiredScenes = [2,3,4,6,9,10,11,13] as const
 export const weddingScenes = [53,59,60] as const
 export const friendsScenes = [...weddingScenes,62,61,64,63,52,49,30] as const
+export const friendsLabel = (id:number) => id===30 ? 'Central Perk' : scenes[id][0].split(' · ')[1]
+// These are the only clues shown before the first successful edit. The
+// original title, scene direction and poster line remain available on replays.
+export const friendsClues:Partial<Record<number, readonly [string,string]>> = {
+  53:['London wedding','I, Ross, take thee…'],
+  59:['The reception','Emily would like a word. From across the room.'],
+  60:['Vegas, baby','Ross has one line. How hard can it be?'],
+  62:['Final boarding','Rachel got off the plane.'],
+  61:['Moving day','Three flights. One couch. One very loud man.'],
+  64:['Just a trim','Rachel thinks she knows what you’re about to ask for.'],
+  63:['The regular','Gunther sees you walk in.'],
+  52:['Eighteen pages','Rachel wants your honest opinion.'],
+  49:['Lunch with Joey','You’re about to find out where Joey draws the line.'],
+  30:['The one with the keys','You brought news to Central Perk.']
+}
+export const friendsTitle = (id:number) => 'Friends · '+friendsClues[id]![0]
+export function friendsProgress(completed:readonly number[]) {
+ const earned = new Set(completed)
+ const next = friendsScenes.find(id=>!earned.has(id))
+ const step = next===undefined ? friendsScenes.length : friendsScenes.indexOf(next)
+ const locked = new Set<number>(friendsScenes.slice(step+1))
+ const canPlay = (id:number)=>!locked.has(id)
+ return {step, next, canPlay, earned, playable:browseOrder.filter(canPlay)}
+}
+export type FriendsProgress = ReturnType<typeof friendsProgress>
 export const reactionScenes = [...weddingScenes,62,61,64,63,65,66,52,54,55,56,57,58] as const
 export const treeHillScenes = [65,57,36,37,38,39,34] as const
-export const newScenes = [...reactionScenes,36,37,38,39,49,44,47,48,40,46,50,43,41,42,45,51] as const
-export const popScenes = [35,...newScenes,34,29,30,31,26,28,27] as const
+export const newScenes = [...weddingScenes,66,67,68,...reactionScenes.filter(id=>id!==66&&!weddingScenes.some(w=>w===id)),36,37,38,39,49,44,47,48,40,46,50,43,41,42,45,51] as const
+export const popScenes = [...weddingScenes,35,...newScenes.filter(id=>!weddingScenes.some(w=>w===id)),34,29,30,31,26,28,27] as const
 export const castScenes = [16,17,18,19,20,21,22,23,24,25] as const
 export const originalScenes = [0,33,32,12,15,14,1,7,8,5] as const
 export const browseOrder:readonly number[] = [...popScenes,...castScenes,...originalScenes]
@@ -84,9 +111,9 @@ export const backdrop=(i:number)=>'/sets/'+i+'.webp'
 // The rival storefront's name needs to fit across the narrow top of the glass.
 export const globeFraming=(id=0):[zoom:number,panX:number,panY:number]=>
  id===57 ? [.75,0,.52] : [id>=36 ? .82 : 1,0,0]
-export function neighbor(current:number,delta:number){
- const pos=browseOrder.findIndex(i=>i===current)
- return browseOrder[(pos+delta+browseOrder.length)%browseOrder.length]
+export function neighbor(current:number,delta:number,order:readonly number[]=browseOrder){
+ const pos=order.indexOf(current)
+ return order[(pos+delta+order.length)%order.length]
 }
 export function scenePrompt(i:number,light:string,candid=false,count=1){
  const reference=count===2?'Images 1 and 2 are original portraits of the SAME adult woman. Image 1 anchors the face and expression. Use the other angle to resolve detail and proportions.':'Image 1 is the original portrait of the adult woman.'

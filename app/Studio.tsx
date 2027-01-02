@@ -4,7 +4,7 @@ import {
   ImagePlus, ArrowLeft, Clapperboard, ChevronRight, Shuffle, LoaderCircle, ChevronDown, Clock3, LayoutGrid, RefreshCw, Check
 } from 'lucide-react'
 import { lightFor, clockText, chooseScene, maySubmit } from '../lib/studio'
-import { backdrop, browseOrder, scenes } from '../lib/scenes'
+import { backdrop, browseOrder, friendsClues, friendsTitle, friendsScenes, scenes } from '../lib/scenes'
 import { lines, tagline } from '../lib/lines'
 import { poster } from '../lib/poster'
 import { asGlobe } from '../lib/compose'
@@ -19,6 +19,24 @@ import CameraView from './CameraView'
 import SceneBrowser from './SceneBrowser'
 import './flow.css'
 import type { Account } from './api'
+import { lightDevice } from './performance'
+
+// Keep the layout stable while releasing off-screen decoded gallery photos.
+// Browser lazy loading alone can still decode every inline data URL.
+function GalleryImage({src,alt}:{src:string,alt:string}) {
+  const ref=useRef<HTMLImageElement>(null)
+  const [near,setNear]=useState(!lightDevice||typeof IntersectionObserver==='undefined')
+  useEffect(()=>{
+    const node=ref.current
+    if(!lightDevice||!node||typeof IntersectionObserver==='undefined')return
+    const observer=new IntersectionObserver(([entry])=>setNear(entry.isIntersecting),
+      {root:node.closest('dialog'),rootMargin:'110px 0px'})
+    observer.observe(node)
+    return ()=>observer.disconnect()
+  },[])
+  return <img ref={ref} loading="lazy" decoding="async" src={near?src:undefined} alt={alt}
+    style={{visibility:near?'visible':'hidden'}}/>
+}
 
 const MotionStudio = lazy(() => import('./MotionStudio').catch(() => ({
   default: () => <p role="alert">Couldn’t load effects. Reconnect and reopen Studio 22. Your portrait is still in Saved.</p>
@@ -34,7 +52,7 @@ function budget(account: Account | null, error: string) {
 }
 
 export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
-  const [scene, setScene] = useState(0)
+  const [selectedScene, setScene] = useState(0)
   const [hour, setHour] = useState(preset[3])
   const [panel, setPanel] = useState<Panel>('')
   const [candid, setCandid] = useState(false)
@@ -75,7 +93,22 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       notify('Your portrait is ready. Open it in Saved.')
     }
   }})
-  const {api, account, connectionError, refresh, photos, save, pending, blocked, ticket} = studio
+  const {api, account, friends, connectionError, refresh, photos, save, pending, blocked, ticket} = studio
+  // A phone may remember a later scene from before the series was introduced.
+  const scene = friends.canPlay(selectedScene) ? selectedScene : friends.next ?? friendsScenes[0]
+  const friendsPortrait = result?.kind==='result' && friendsScenes.some(id=>id===result.scene)
+  const nextFriend = friends.next
+  const clue = scene===nextFriend ? friendsClues[scene] : undefined
+  const sceneTitle = clue ? friendsTitle(scene) : scenes[scene][0]
+  const previewNote = clue?.[1] ?? sceneNotes[scene]
+  const posterNote = tagline(scene) && <div className="printLine"><b>Poster</b> {clue ? 'Caption revealed on your portrait.' : tagline(scene)}</div>
+  // Keep only the requested rendition beside the clean source. Switching back
+  // recreates the overlay locally at full size without another model request.
+  useEffect(()=>{
+    if(!lightDevice)return
+    if(format!=='globe')setGlobe('')
+    if(format!=='poster')setPrint('')
+  },[format])
 
   function handle(e: unknown) {
     if ((e as Error)?.name !== 'AbortError') fail(message(e))
@@ -100,7 +133,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     }
     fail('')
     setPanel(next)
-    if (next === 'saved' || next === 'settings' || next === 'review' || next === 'progress') void refresh()
+    if (next === 'saved' || next === 'settings' || next === 'review' || next === 'progress' || next === 'scenes') void refresh()
   }
   const pop = (next: Panel) => () => open(next)
   function gallery() { setTab('All'); open('saved') }
@@ -156,8 +189,8 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     // Only explicitly saved photos can be selected again after a restart.
     const first = photos.find(p => p.id === source?.id)?.id
     const second = first && photos.find(p => p.id === extra?.id)?.id
-    try { localStorage.setItem(settingsKey, JSON.stringify({scene, hour, candid, first, second})) } catch { /* optional */ }
-  }, [selectionReady, scene, hour, candid, settingsKey, photos, source, extra])
+    try { localStorage.setItem(settingsKey, JSON.stringify({scene:selectedScene, hour, candid, first, second})) } catch { /* optional */ }
+  }, [selectionReady, selectedScene, hour, candid, settingsKey, photos, source, extra])
   useEffect(() => {
     if (account) { setPaused(account.paused); setCap(account.limit) }
   }, [account?.paused, account?.limit])
@@ -191,9 +224,10 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     return ()=>{live=false}
   },[panel,result,print,format])
   function go(i: number) {
+    if (!friends.canPlay(i)) return
     recents.current = [scene, ...recents.current].slice(0, 3)
     setScene(i)
-    open(panel === 'scenes' ? (source ? 'review' : 'select') : '')
+    open(panel === 'scenes' || panel === 'detail' ? (source ? 'review' : 'select') : '')
   }
   // A second touch can land on an entirely different button as the sheet closes.
   // Do not throttle keyboard, assistive clicks or a deliberate tap elsewhere.
@@ -204,7 +238,8 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       e.stopPropagation()
     }
   }
-  function roll(pool:readonly number[]=browseOrder) {
+  function roll(ids:readonly number[]=browseOrder) {
+    const pool = ids.filter(friends.canPlay)
     if(!pool.length)return
     const index=(id:number)=>pool.indexOf(id)
     go(pool[chooseScene(index(scene),recents.current.map(index),pool.length,Math.random())])
@@ -225,7 +260,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     }
     window.addEventListener('devicemotion', listen)
     return () => window.removeEventListener('devicemotion', listen)
-  }, [shake, panel, scene])
+  }, [shake, panel, scene, friends])
   async function toggleMotion() {
     if (shake) { setShake(false); return }
     const motion = window.DeviceMotionEvent as typeof DeviceMotionEvent & {requestPermission?: () => Promise<string>}
@@ -276,7 +311,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       notify('Saved on this device.')
     })
   }
-  const eligible = navigator.onLine !== false && !!account &&
+  const eligible = navigator.onLine !== false && !!account && friends.canPlay(scene) &&
     maySubmit(!!source, true, account.connected && !account.paused, blocked, account.available, account.price)
   function generate() {
     if (!eligible || !source) return
@@ -335,11 +370,11 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     <button className="tray" onClick={() => pick(true, second)}><Camera/>Take photo</button>
     <button className="primary" onClick={() => pick(false, second)}><ImagePlus/>Upload photo</button>
   </div>
-  return <main onPointerDownCapture={guardTap} onPointerUpCapture={guardTap}
+  return <main className={lightDevice?'lightStudio':undefined} onPointerDownCapture={guardTap} onPointerUpCapture={guardTap}
     onClickCapture={e => {
       if (!e.detail) return
       guardTap(e)
-      if (!e.isPropagationStopped() && (e.target as Element).closest('.scenes button, .sceneCount button, .motionLaunch, .generate22, .thumbs button, .top button, .reviewPhotos button')) {
+      if (!e.isPropagationStopped() && (e.target as Element).closest('.scenes button, .sceneCount button, .friendsNext, .motionLaunch, .generate22, .thumbs button, .top button, .reviewPhotos button')) {
         lastPick.current = {x:e.clientX,y:e.clientY,until:e.timeStamp+350}
       }
     }}>
@@ -348,13 +383,13 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     <div className="studio" inert={!!busy || !!panel}>
       <header>
         <button className="browse22" aria-label="Browse scenes" onClick={pop('scenes')}><LayoutGrid/>Scenes</button>
-        <button className="sceneName" onClick={pop('scenes')}>{scenes[scene][0]} <ChevronDown size={14}/></button>
+        <button className="sceneName" onClick={pop('scenes')}>{sceneTitle} <ChevronDown size={14}/></button>
         <button aria-label="Studio settings" onClick={pop('settings')}><Settings2/></button>
       </header>
       <button className="clock" title="Return to 22:22" onClick={() => setHour(preset[3])}>{clockText(hour)}</button>
-      <Globe paused={!!panel} scene={scene} hour={hour} go={go} saved={gallery} openPhoto={pop('select')}/>
+      <Globe paused={!!panel || !!busy} scene={scene} order={friends.playable} hour={hour} go={go} title={sceneTitle} saved={gallery} openPhoto={pop('select')}/>
       <div className="context">
-        <button onClick={pop(source ? 'select' : 'scenes')}>{source ? <><img src={source.data} alt=""/>Your photo</> : <><LayoutGrid size={14}/>All scenes</>}</button>
+        <button onClick={pop(source ? 'select' : 'scenes')}>{source ? <>{(!lightDevice || !panel) && <img src={source.data} alt=""/>}Your photo</> : <><LayoutGrid size={14}/>All scenes</>}</button>
         <i/>{lightFor(hour)}<button aria-label="Surprise me" onClick={()=>roll()}><Shuffle size={16}/></button>
       </div>
       <Dial hour={hour} set={setHour}/>
@@ -376,14 +411,14 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
           <h2 id="title">{titles[panel]}</h2><button aria-label="Close" onClick={close}><X/></button></div>
         {panel === 'camera' && <CameraView onCapture={f => void file(f)}
           onPhone={() => externalCapture(true)} onUpload={() => externalCapture(false)}/>}
-        {panel === 'scenes' && <SceneBrowser scene={scene} onPick={go} onShuffle={roll}/>}
+        {panel === 'scenes' && <SceneBrowser scene={scene} friends={friends} onPick={go} onShuffle={roll}/>}
         {(panel === 'select' || second) && <>
           {second ? <p>Choose another solo photo of you. A wider view helps show your build and proportions.</p> :
             <section className="sceneLook">
-              <div className="lookTitle"><h3>{scenes[scene][0]}</h3><button onClick={pop('scenes')}>Change scene</button></div>
+              <div className="lookTitle"><h3>{sceneTitle}</h3><button onClick={pop('scenes')}>Change scene</button></div>
               <img key={scene} src={backdrop(scene)} alt="Selected scene"/>
-              <p>{sceneNotes[scene]}</p>
-              {tagline(scene) && <div className="printLine"><b>Poster</b> {tagline(scene)}</div>}
+              <p>{previewNote}</p>
+              {posterNote}
             </section>}
           <div className="photoActions">
             {!second && <p>Choose a solo photo. You’ll review it before the AI puts you in the scene.</p>}
@@ -391,7 +426,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
           </div>
           {references.length > 0 && <><h3 className="minor">Saved photos</h3>
             <div className="thumbs">{references.map(p => <button key={p.id} onClick={() => void work('Opening photo',async () => choose(await readPhoto(scope,p.id),second))}>
-              <img alt="Use saved photo" src={p.thumb}/></button>)}</div></>}
+              <GalleryImage alt="Use saved photo" src={p.thumb}/></button>)}</div></>}
           {!second && source && <>
             <button className="tray" onClick={pop('review')}>Keep current photo</button>
             <button className="link" onClick={() => { setSource(null); setExtra(null); open('') }}>Remove selection</button>
@@ -405,9 +440,9 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
                 <Plus size={18}/>
                 <button aria-label="Change scene" onClick={pop('scenes')}><img key={scene} src={backdrop(scene)} alt="Scene reference"/>Change scene</button>
               </div>
-              <h3>{scenes[scene][0]}</h3>
-              <p>{sceneNotes[scene]}</p>
-              {tagline(scene) && <div className="printLine"><b>Poster</b> {tagline(scene)}</div>}
+              <h3>{sceneTitle}</h3>
+              <p>{previewNote}</p>
+              {posterNote}
             </section>
             <div className="summary"><span>{clockText(hour)} · {lightFor(hour)}</span>
               <button aria-expanded={timeOpen} onClick={() => setTimeOpen(!timeOpen)}>{timeOpen ? 'Done' : 'Change time'}</button>
@@ -424,7 +459,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               <button aria-pressed={candid} onClick={() => setCandid(true)}>Candid</button>
             </div>
             <p className="note">{candid ? 'Allow a natural change of pose and expression.' : 'Use your first photo’s angle and expression.'} AI can change your features or build.</p>
-            <details className="direction"><summary>Scene details</summary><p>{scenes[scene][1]}</p></details>
+            {!clue && <details className="direction"><summary>Scene details</summary><p>{scenes[scene][1]}</p></details>}
           </div>
           <div className="confirm22">
             {blocked ? <button className="primary" onClick={progress}>{pending ? 'Check progress' : 'Review request in Saved'}</button> : <>
@@ -437,7 +472,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
         </>}
         {panel === 'progress' && <section className="progress22">
           <img src={backdrop(activeScene)} alt="Scene reference"/>
-          <h3>{(scenes[activeScene]?.[0] ?? 'Saved')}</h3>
+          <h3>{(activeScene===nextFriend ? friendsTitle(activeScene) : scenes[activeScene]?.[0] ?? 'Saved')}</h3>
           {pending ? <>
             <p role="status"><LoaderCircle className="spin" size={20}/>{connectionError || (studio.sending ? 'Sending your photo…' : studio.ticketKnown ? 'Blending your photo into the scene…' : 'Checking your request…')}</p>
             <p>Your portrait will open here when it’s ready. You can also find it in Saved.</p>
@@ -462,7 +497,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               (j.state === 'unknown' ? 'Waiting for owner review' : 'Couldn’t finish this photo')
             return <button key={j.id} className="job" disabled={waiting || !ready}
               onClick={() => void work('Opening portrait', async () => show(await studio.retrieve(j)))}>
-              {waiting ? <LoaderCircle className="spin"/> : <Clock3/>}{(scenes[j.scene]?.[0] ?? 'Saved')} · {label}</button>
+              {waiting ? <LoaderCircle className="spin"/> : <Clock3/>}{(j.scene===nextFriend ? friendsTitle(j.scene) : scenes[j.scene]?.[0] ?? 'Saved')} · {label}</button>
           })}
           {showJobs && pending && <p role="status">You can come back to Saved to check progress.</p>}
           {studio.loaded && !list.length && !remote.length && !(showJobs && pending) && <p className="empty">
@@ -470,7 +505,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               tab === 'Portraits' ? 'Your AI portraits will appear here.' :
               'Take a photo or choose one from your library. Tap Save for reuse when you review it.'}</p>}
           <div className="thumbs">{list.map(p => <button onClick={() => void work('Opening photo',async () => show(await readPhoto(scope,p.id)))} key={p.id}>
-            <img loading="lazy" alt={p.kind === 'source' ? 'Saved photo' : (scenes[p.scene]?.[0] ?? 'Saved') + ' AI portrait'} src={p.thumb}/>
+            <GalleryImage alt={p.kind === 'source' ? 'Saved photo' : (scenes[p.scene]?.[0] ?? 'Saved') + ' AI portrait'} src={p.thumb}/>
             {p.favorite && <Heart fill="white"/>}</button>)}</div>
           <p className="note">Your saved photos and favorites stay on this device. AI portraits also have a private server copy.</p>
         </>}
@@ -492,6 +527,12 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               setResult(photo)
             })}><Heart size={19} fill={result.favorite ? '#ffb968' : 'none'}/>{result.kind === 'source' && 'Favorite'}</button>
           </div>
+          {friendsPortrait && (nextFriend===undefined
+            ? <p role="status" className="friendsDone">All {friendsScenes.length} Friends scenes complete. Replay any one.</p>
+            : <button className="friendsNext" aria-label="Next Friends scene" onClick={() => go(nextFriend)}>
+                <span><small>Next Friends scene · {friends.step+1} of {friendsScenes.length}</small>{friendsClues[nextFriend]![0]}</span>
+                <ChevronRight aria-hidden/>
+              </button>)}
           {result.kind==='result' && format!=='original' &&
             <button aria-label="Make it move" className="motionLaunch" disabled={format==='poster' && !print} onClick={pop('fx')}>
               <Clapperboard size={21}/>Make it move <span>7s video</span><ChevronRight size={18}/>

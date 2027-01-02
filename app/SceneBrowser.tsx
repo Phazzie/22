@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Check, Search, Shuffle, X } from 'lucide-react'
+import { Check, Search, Shuffle, X, LockKeyhole, ChevronRight } from 'lucide-react'
 import { tagline } from '../lib/lines'
-import { browseOrder, popScenes, scenes, treeHillScenes, newScenes, reactionScenes, friendsScenes } from '../lib/scenes'
+import { browseOrder, popScenes, scenes, treeHillScenes, newScenes, reactionScenes, friendsScenes, friendsLabel, friendsClues, friendsTitle, type FriendsProgress } from '../lib/scenes'
 import { sceneNotes } from '../lib/sceneNotes'
 import { hawksLines } from '../lib/hawks'
 import ScenePreview from './ScenePreview'
@@ -34,7 +34,8 @@ const aliases: Record<number,string> = {
   59:'London wedding bride Emily bouquet toss',60:'wedding married Las Vegas chapel ink mustache',
   61:'moving stairs pivot sofa',62:'finale France plane flight job airport Louis Vuitton',
   63:'waitlist coffee sofa buzzer Gunther',64:'salon cut Monica hairstyle the Rachel',
-  65:'basketball state championship Lucas Scott Peyton Brooke',66:'the notebook mail rain allie love letters dock'
+  65:'basketball state championship Lucas Scott Peyton Brooke',66:'the notebook mail rain allie love letters dock',
+  67:'Pearl Harbor navy OOD bridge Nevada battleship BB36',68:'Pearl Harbor AA turret gunner navy battleship'
 }
 function normalize(text:string) {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -52,25 +53,33 @@ if (typeof window !== 'undefined') {
   window.addEventListener('storage', e => { if (e.key === '22:22.lock') clearSearch() })
 }
 
-type Props = { scene:number, onPick:(id:number)=>void, onShuffle:(ids:readonly number[])=>void }
-export default function SceneBrowser({ scene, onPick, onShuffle }:Props) {
+type Props = { scene:number, friends:FriendsProgress, onPick:(id:number)=>void, onShuffle:(ids:readonly number[])=>void }
+export default function SceneBrowser({ scene, friends, onPick, onShuffle }:Props) {
   const [{filter, query}, setList] = useState(last)
   const [failed, setFailed] = useState(false)
   const words = normalize(query).split(' ').filter(Boolean)
-  const ids = shelves[filter].filter(id =>
-    words.every(word => index[id].some(part => part.startsWith(word)))
-  )
-  if (words.length) {
+  const ids = shelves[filter].filter(id => {
+    // Locked cards are numbered only, and kept off every other shelf.
+    if (!friends.canPlay(id)) return filter==='Friends' && !words.length
+    const terms = id===friends.next
+      ? normalize([friendsTitle(id),friendsClues[id]?.[1],id===53?'Ross London wedding':''].join(' ')).split(' ')
+      : index[id]
+    return words.every(word => terms.some(part => part.startsWith(word)))
+  })
+  if (words.length && filter!=='Friends') {
     const priority = (id:number) => Number(normalize(scenes[id][0]).includes(words.join(' ')))
     ids.sort((a,b) => priority(b) - priority(a))
   }
+  const available = ids.filter(friends.canPlay)
+  const next = friends.next
   function update(filter:string, query:string) {
     last = { filter, query }
     setList(last)
   }
   function cardTitle(id:number){
+    if(id===next)return filter==='Friends'?friendsClues[id]![0]:friendsTitle(id)
     if(filter==='One Tree Hill')return id===34?'River Court':scenes[id][0].split(' · ')[1]
-    if(filter==='Friends')return id===30?'Central Perk':scenes[id][0].split(' · ')[1]
+    if(filter==='Friends')return friendsLabel(id)
     return scenes[id][0]
   }
   return <section className="sceneBrowser" aria-label="Scene library">
@@ -86,8 +95,15 @@ export default function SceneBrowser({ scene, onPick, onShuffle }:Props) {
     </div>
     <div className="sceneCount">
       <strong role="status">{ids.length} {ids.length===1?'scene':'scenes'}</strong>
-      {ids.length>1 && <button onClick={()=>onShuffle(ids)}><Shuffle size={16}/>Surprise me</button>}
+      {filter==='Friends' ? <strong>{friends.step} of {friendsScenes.length} complete</strong> :
+        available.length>1 && <button onClick={()=>onShuffle(available)}><Shuffle size={16}/>Surprise me</button>}
     </div>
+    {next!==undefined && filter==='Friends' && friends.step>0 &&
+      <button className="friendsNext" onClick={()=>onPick(next)}>
+        <span><small>Generate each portrait to unlock the next</small>
+          Continue Friends · {friendsClues[next]![0]}</span>
+        <ChevronRight size={18} aria-hidden/>
+      </button>}
     {!ids.length && <div className="sceneEmpty">
       <h3>No matches here</h3>
       <p>Try another name or clear your filters.</p>
@@ -96,10 +112,29 @@ export default function SceneBrowser({ scene, onPick, onShuffle }:Props) {
     <div className="scenes">
       {ids.map(id=>{
         const selected = id===scene
-        return <button type="button" key={id} aria-label={scenes[id][0]} aria-pressed={selected}
+        const locked = !friends.canPlay(id)
+        const episode = friendsScenes.findIndex(item=>item===id)
+        const wedding = id===friendsScenes[0]
+        const done = friends.earned.has(id)
+        const number=String(episode+1).padStart(2,'0')
+        if (locked) return <button key={id} type="button" disabled className="mysteryTile"
+          aria-label={'Friends · Episode '+number} aria-describedby={'lock-'+id}>
+          <b aria-hidden>{number}</b><LockKeyhole size={18} aria-hidden/>
+          <span id={'lock-'+id}>Finish episode {String(episode).padStart(2,'0')}</span>
+        </button>
+        const clue = id===next ? friendsClues[id] : undefined
+        return <button type="button" key={id} aria-label={clue?friendsTitle(id):scenes[id][0]} aria-pressed={selected}
           aria-describedby={id===35?'hawks-example':tagline(id)?'line-'+id:undefined}
-          onClick={()=>onPick(id)} className={(selected?'active ':'')+(id===35?'sceneHawks':'sceneTile')}>
-          {id===35 ? <>
+          onClick={()=>onPick(id)} className={(selected?'active ':'')+(id===35?'sceneHawks':wedding?'sceneWedding':'sceneTile')}>
+          {wedding ? <>
+            <ScenePreview id={id}/>
+            <span className="weddingCopy" id={'line-'+id}>
+              <b>PICK ME!!!</b>
+              <strong>Friends · London wedding</strong>
+              <em>{clue?.[1] ?? tagline(id)}</em>
+              <small>{done?'✓ Complete · Replay':'Unlock the series'} <ChevronRight size={15}/></small>
+            </span>
+          </> : id===35 ? <>
             {failed ? <ScenePreview id={id}/> : <img src="/api/scene?feature=hawks" alt="" onError={()=>setFailed(true)}/>}
             <span className="sceneCopy">
               <small id="hawks-example">Example</small>
@@ -109,7 +144,11 @@ export default function SceneBrowser({ scene, onPick, onShuffle }:Props) {
           </> : <>
             <ScenePreview id={id}/>
             <span className="sceneCaption">{cardTitle(id)}</span>
-            {tagline(id) && <span id={'line-'+id} className="sceneLine">{tagline(id)}</span>}
+            {episode>=0 && <i className="episode" aria-hidden>
+              {done && <Check size={14}/>}
+              {number} · {done?'Done':'Next'}
+            </i>}
+            {tagline(id) && <span id={'line-'+id} className="sceneLine">{clue?.[1] ?? tagline(id)}</span>}
           </>}
           {selected && <i className="sceneMark" aria-hidden="true"><Check size={14}/>22</i>}
         </button>

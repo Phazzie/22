@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RequestError, studioApi, type Account, type Job } from './api'
 import { deletePhoto, listPhotos, putPhoto, readPhoto, type Photo, type PhotoPreview } from '../lib/photos'
-import { scenes } from '../lib/scenes'
+import { scenes, friendsProgress } from '../lib/scenes'
 import { hawksPoster } from '../lib/hawks'
 
 type Ticket = Pick<Job, 'id' | 'scene' | 'minute' | 'created'> & { source?: string }
@@ -29,6 +29,8 @@ export function usePortraits(scope: string, callbacks: Feedback) {
   feedback.current = callbacks
   const api = useMemo(() => studioApi(scope), [scope])
   const [account, setAccount] = useState<Account | null>(null)
+  // A lost connection disables purchases, but mustn't reset a scene mid-review.
+  const [friends, setFriends] = useState(()=>friendsProgress([]))
   const [lastCheck, setLastCheck] = useState(0)
   const [connectionError, setConnectionError] = useState('')
   const [photos, setPhotos] = useState<PhotoPreview[]>([])
@@ -56,6 +58,7 @@ export function usePortraits(scope: string, callbacks: Feedback) {
       const status = await api.status()
       if (!active.current || order !== serial.current) return
       setAccount(status)
+      setFriends(friendsProgress(status.completedFriends))
       setConnectionError('')
       return status
     } catch (error) {
@@ -261,7 +264,7 @@ export function usePortraits(scope: string, callbacks: Feedback) {
     if (active.current) setPhotos(old => old.filter(p => p.id !== photo.id))
   }
   return {
-    api, account, connectionError, refresh, loaded, photos, save, remove, generate, retrieve,
+    api, account, friends, connectionError, refresh, loaded, photos, save, remove, generate, retrieve,
     pending, blocked, sending, ticket, ticketKnown: !!job
   }
 }

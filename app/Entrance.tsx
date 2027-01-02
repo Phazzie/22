@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,Eye,EyeOff} from 'lucide-react'
 import Snow from './Snow'
+import {lightDevice} from './performance'
 import './cover.css'
 
 const covers=[
@@ -35,6 +36,7 @@ export default function Entrance({waiting,message,enter}:{waiting:boolean,messag
  const [frame,show]=useState(0)
  const [loaded,setLoaded]=useState(0)
  const [failed,setFailed]=useState(0)
+ const [typing,setTyping]=useState(false)
  const input=useRef<HTMLInputElement>(null)
  const globe=useRef<HTMLButtonElement>(null)
  function change(target?:number){
@@ -75,7 +77,7 @@ export default function Entrance({waiting,message,enter}:{waiting:boolean,messag
    if(trimmed.includes('#invite='))return new URLSearchParams(trimmed.split('#')[1]).get('invite')||''
    return trimmed
  }
- return <main className="entrance">
+ return <main className={lightDevice?'entrance entrance-light':'entrance'}>
    <div className="entrance-aura" aria-hidden="true"/>
    <section className="entrance-card" aria-label="Private studio">
      <div className="entrance-heading">
@@ -83,18 +85,18 @@ export default function Entrance({waiting,message,enter}:{waiting:boolean,messag
        <div className="byKari">Kari <em>MFing</em> Morrison</div>
      </div>
      <button type="button" ref={globe} onClick={()=>change()} className="entrance-globe"
-       onPointerMove={point} onPointerDown={point}
+       onPointerMove={lightDevice?undefined:point} onPointerDown={point}
        aria-label="Shake the snow globe" aria-description={covers[active]}>
-       <img className="km-base" src="/entrance-v1.webp" alt="" fetchPriority="high" />
+       <img className="km-base" src="/entrance-v1.webp" alt="" decoding="async" fetchPriority="high" />
        <div className="km-glass">
          {covers.map((alt,i)=><img key={i} className={'km-photo '+(active===i?'km-current':'')}
            alt={alt} aria-hidden={active!==i} src={'/api/cover?frame='+i}
-           fetchPriority={i===0?'high':'auto'}
+           decoding="async" fetchPriority={i===0?'high':lightDevice?'low':'auto'}
            onLoad={()=>setLoaded(mask=>mask|1<<i)}
            onError={()=>setFailed(mask=>mask|1<<i)}/>)}
          <div className="km-specular"/>
        </div>
-       <div className="entry-frost"><Snow burst={burst} portrait/></div>
+       <div className="entry-frost"><Snow burst={burst} portrait paused={lightDevice&&(typing||waiting)}/></div>
        <div key={'streak-'+burst} className="entry-streak" aria-hidden="true"/>
        <Orbit key={'orbit-'+burst}/>
        <div className="entry-plate" aria-hidden="true">22</div>
@@ -105,7 +107,7 @@ export default function Entrance({waiting,message,enter}:{waiting:boolean,messag
      <div className="km-frames" role="group" aria-label="Choose a Kari portrait">
        {covers.map((name,i)=><button key={i} type="button" aria-label={name} aria-pressed={i===active}
          onClick={()=>change(i)} disabled={!!(failed&(1<<i))}>
-         <span><img alt="" src={'/api/cover?frame='+i}/></span>
+         <span><img alt="" src={'/api/cover?frame='+i} decoding="async" fetchPriority="low"/></span>
        </button>)}
      </div>
      <div className="entrance-access">
@@ -118,7 +120,8 @@ export default function Entrance({waiting,message,enter}:{waiting:boolean,messag
          enter(value)
        }} autoComplete="off">
          <div className="entrance-field">
-           <input id="entry-code" aria-label="Access code" ref={input} required type={shown?'text':'password'} placeholder="Enter your access code" autoComplete="off" enterKeyHint="go" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={160} disabled={waiting}/>
+           <input id="entry-code" aria-label="Access code" ref={input} required type={shown?'text':'password'} placeholder="Enter your access code" autoComplete="off" enterKeyHint="go" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={160} disabled={waiting}
+             onFocus={()=>setTyping(true)} onBlur={()=>setTyping(false)}/>
            <button type="button" className="entrance-eye" aria-label={shown?'Hide access code':'Show access code'} onClick={()=>setShown(x=>!x)} disabled={waiting}>{shown?<EyeOff size={20}/>:<Eye size={20}/>}</button>
          </div>
          {message && <p className="entrance-error" role="alert">{message}</p>}

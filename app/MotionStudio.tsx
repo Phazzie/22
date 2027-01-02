@@ -7,6 +7,7 @@ import {ink} from '../lib/fx/ink'
 import {mint} from '../lib/fx/mint'
 import {canRenderClip,renderClip} from '../lib/fx/export'
 import './motion.css'
+import {lightDevice} from './performance'
 
 const styles=[
   {name:'Orbit',effect:orbit,Icon:Orbit,poster:.49},
@@ -77,7 +78,7 @@ export default function MotionStudio({data}:{data:string}) {
     function tick(now:number){
       if(!engine.current||document.hidden){stop();return}
       const t=Math.min(1,Math.max(0,(now-start)/(1000*seconds)))
-      if(now-last>32||t===1){
+      if(now-last>(lightDevice?65:32)||t===1){
         last=now
         try {paint(t)}catch(e){previewError(e);return}
       }
@@ -99,7 +100,7 @@ export default function MotionStudio({data}:{data:string}) {
     const begin=window.requestAnimationFrame(()=>{
       void decode(data).then(photo=>{
         if(!live)return
-        node.width=node.height=480
+        node.width=node.height=lightDevice?360:480
         engine.current=style.effect(photo)
         paint(motion.matches?style.poster:0)
         setActive(true)
@@ -129,7 +130,7 @@ export default function MotionStudio({data}:{data:string}) {
     try{
       const file=await renderClip(current.draw,controller.signal,n=>{
         if(!controller.signal.aborted)setProgress(n)
-      })
+      },lightDevice?1:3)
       if(!controller.signal.aborted){
         const suffix=file.type==='video/mp4'?'mp4':'webm'
         setClip(new File([file],'studio-22-'+style.name.toLowerCase().replace(' ','-')+'.'+suffix,{type:file.type}))

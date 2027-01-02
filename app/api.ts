@@ -16,6 +16,7 @@ export type Account = {
   price: number
   limit: number
   jobs: Job[]
+  completedFriends: number[]
 }
 type ImageResponse = { id: string, data?: string, state?: string }
 
@@ -59,6 +60,10 @@ export const studioApi = (scope: string) => ({
     const account = await call<Account>(scope, '')
     if (!Array.isArray(account.jobs) || ![account.available, account.price, account.limit].every(Number.isSafeInteger)) {
       throw new Error('Can’t verify the studio budget. Try again shortly.')
+    }
+    // During a rolling deploy an older endpoint may still only send jobs.
+    if (!Array.isArray(account.completedFriends)) {
+      account.completedFriends = account.jobs.filter(j=>j.state==='done').map(j=>j.scene)
     }
     return account
   },

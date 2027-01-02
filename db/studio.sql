@@ -44,7 +44,10 @@ create table if not exists studio.jobs (
 -- CREATE TABLE IF NOT EXISTS leaves an older scene limit in place. Keep every
 -- historical scene ID legal, even after the picker stops offering that scene.
 alter table studio.jobs drop constraint if exists jobs_scene_check;
-alter table studio.jobs add constraint jobs_scene_check check (scene between 0 and 66);
+alter table studio.jobs add constraint jobs_scene_check check (scene between 0 and 68);
+-- Removal already retains the billing row. Remember success separately so that
+-- removing a failed or reviewed request can never earn an unlock.
+alter table studio.jobs add column if not exists removed_success boolean not null default false;
 create unique index if not exists one_open_job_per_principal
   on studio.jobs (principal) where state in ('pending','unknown');
 
@@ -74,6 +77,10 @@ declare
   outcome text;
   debit integer;
   problem text;
+  -- Keep in sync with friendsScenes in lib/scenes.ts (checked by catalog tests).
+  friends constant integer[] := array[53,59,60,62,61,64,63,52,49,30];
+  completed_friends integer[];
+  episode integer;
   ok constant jsonb := '{"ok":true}'::jsonb;
   invalid constant jsonb := '{"error":"Invalid studio request.","code":400}'::jsonb;
   missing constant jsonb := '{"error":"Portrait unavailable.","code":404}'::jsonb;
@@ -121,6 +128,15 @@ begin
 
   if op in ('status','reserve') then
     select coalesce(sum(j.cost),0) into spent from studio.jobs j;
+    -- Existing successes count, including scenes made before the series was
+    -- introduced. Never mix guest progress with the owner's test portraits.
+    completed_friends := array(
+      select f.scene from unnest(friends) with ordinality as f(scene, number)
+      where exists (
+        select 1 from studio.jobs j where j.principal = actor and j.scene = f.scene
+          and (j.state = 'done' or (j.state = 'removed' and j.removed_success))
+      ) order by f.number
+    );
   end if;
 
   if op = 'status' then
@@ -130,7 +146,8 @@ begin
     )) order by j.created desc,j.id), '[]'::jsonb)
       into records from studio.jobs j where j.principal = actor and j.state <> 'removed';
     response := jsonb_build_object('admin',actor = 'owner','paused',cfg.paused,
-      'limit',cfg.cap,'price',40,'available',greatest(0,cfg.cap-spent),'jobs',records);
+      'limit',cfg.cap,'price',40,'available',greatest(0,cfg.cap-spent),'jobs',records,
+      'completedFriends',completed_friends);
     if actor = 'owner' then
       select coalesce(jsonb_agg(jsonb_build_object('id',j.id,'cost',j.cost,
         'created',floor(extract(epoch from j.created)*1000)::bigint
@@ -145,12 +162,16 @@ begin
     if jsonb_typeof(args->'minute') is distinct from 'number' or (args->>'minute') !~ '^[0-9]{1,4}$'
        or jsonb_typeof(args->'scene') is distinct from 'number' or (args->>'scene') !~ '^[0-9]{1,2}$'
        then return invalid; end if;
-    if (args->>'minute')::integer > 1439 or (args->>'scene')::integer > 66 then return invalid; end if;
+    if (args->>'minute')::integer > 1439 or (args->>'scene')::integer > 68 then return invalid; end if;
     if exists (select 1 from studio.jobs j where j.id = target) then
       return '{"error":"Request already recorded. Check Saved.","code":409}'::jsonb;
     end if;
     if exists (select 1 from studio.jobs j where j.principal = actor and j.state in ('pending','unknown')) then
       return '{"error":"Check your existing request in Saved.","code":409}'::jsonb;
+    end if;
+    episode := array_position(friends,(args->>'scene')::integer);
+    if episode > 1 and not (friends[1:episode-1] <@ completed_friends) then
+      return '{"error":"Finish the next Friends scene first. Open Scenes and choose Friends to continue.","code":409}'::jsonb;
     end if;
     if cfg.paused then return '{"error":"Paid requests are paused.","code":409}'::jsonb; end if;
     if spent + 40 > cfg.cap then return '{"error":"Test budget exhausted.","code":402}'::jsonb; end if;
@@ -192,7 +213,8 @@ begin
   end if;
 
   if op = 'remove' then
-    update studio.jobs set state = 'removed', ciphertext = null, reason = null
+    update studio.jobs set state = 'removed', ciphertext = null, reason = null,
+      removed_success = removed_success or state = 'done'
       where id = target and principal = actor and state in ('done','failed','reviewed','removed');
     if not found then return missing; end if;
     return ok;
