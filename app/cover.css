@@ -1,0 +1,78 @@
+/* The public portrait sits inside the existing glass with the original chrome
+   on the outside. These positions follow its photographed silhouette. */
+.entrance .entrance-card{
+  --unit:min(96vw,45svh,472px);
+  padding-block:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-bottom));
+}
+.entrance .entrance-heading{margin-bottom:0}
+.entrance .entrance-heading h1{font-size:calc(var(--unit)*.232)}
+.entrance .byKari{
+ position:relative;margin-top:calc(var(--unit)*-.048);margin-bottom:calc(var(--unit)*.017);
+ font:400 calc(var(--unit)*.083)/1.15 Ink,cursive;letter-spacing:-.045em;
+ color:#fff6e9;text-shadow:0 3px 4px #10030b,1px 1px 6px #000;
+ transform:rotate(-5deg);animation:ink .49s .15s both;white-space:nowrap;
+}
+.byKari em{color:#ff2844;font-style:normal}
+.byKari::after{
+ content:"";position:absolute;inset:96% -5% auto 12%;height:22%;background:#ff1437;
+ transform:rotate(-1deg);clip-path:polygon(0 67%,22% 20%,63% 5%,97% 15%,100% 44%,70% 42%,80% 60%,11% 83%,3% 100%);
+ animation:ink .38s .48s both
+}
+.entrance-card .entrance-globe{margin:calc(var(--unit)*.022) 0 0;--px:50%;--py:53%}
+.entrance .km-base{mask-image:radial-gradient(ellipse 60% 54% at 50% 44%,black 72%,transparent 98%)}
+.km-glass{
+ position:absolute;left:9.05%;top:4.8%;width:81.9%;aspect-ratio:1;overflow:hidden;
+ border-radius:50%;clip-path:inset(0 0 4.35%);pointer-events:none;
+ mask-image:radial-gradient(#000 63%,#000f 66%,#000d 68%, transparent 71%),
+ linear-gradient(#000 90%,transparent 96%);mask-composite:intersect;
+}
+.km-glass .km-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;opacity:0;
+ transition:opacity .46s ease .14s;pointer-events:none}
+.km-glass .km-current{z-index:1;opacity:1;transition:none;animation:km-unveil .58s cubic-bezier(.21,.83,.16,1) both}
+@keyframes km-unveil{from{clip-path:circle(0 at var(--px) var(--py))}to{clip-path:circle(147% at var(--px) var(--py))}}
+.km-specular,.km-bloom{position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:50%}
+.km-specular{background:
+  radial-gradient(ellipse 42% 21% at var(--light,43%) var(--top,3%),#ffffff1c 0%,transparent 78%),
+  radial-gradient(circle at 50% 50%,transparent 49%,#11102e36 64%,#ffefd171 70%,transparent 71%);
+  box-shadow:inset 0 0 22px #fee5d7a6,inset 8px 3px 16px #e2f1ff7a}
+.km-specular::after{content:"";position:absolute;inset:3%;border-radius:50%;border-top:3px solid #ffffffe6;transform:rotate(-35deg);mask-image:linear-gradient(90deg,transparent 13%,black 39%,transparent 69%);filter:blur(1px)}
+.km-bloom{background:radial-gradient(circle at var(--px) var(--py),#fff8c8 0,#ff9d4788 17%,#ff213700 68%);mix-blend-mode:screen;animation:km-pop .62s ease-out both;opacity:0}
+@keyframes km-pop{0%{opacity:0}19%{opacity:.48}100%{opacity:0}}
+.km-orbit{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.km-orbit .km-wire,.km-orbit .km-haze{stroke-dasharray:1;animation:km-draw 1.05s .06s both}
+@keyframes km-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.km-haze{filter:blur(5px);opacity:.78}
+.km-comet{stroke-dasharray:.071 .929;filter:drop-shadow(0 0 4px #ffae3e);animation:km-spark 3.4s linear infinite}
+@keyframes km-spark{0%{stroke-dashoffset:.08;opacity:0}6%,28%{opacity:1}37%,100%{stroke-dashoffset:-1;opacity:0}}
+.entrance-card .callout{margin:0;height:calc(var(--unit)*.115);min-height:40px}
+.km-frames{display:flex;gap:6px;align-items:center;justify-content:center;margin:4px 0 clamp(10px,1.85svh,20px)}
+.km-frames button{display:block;height:clamp(44px,7.15svh,65px);aspect-ratio:1.32;padding:3px;position:relative;border-radius:9px}
+.km-frames button span{display:block;border-radius:6px;width:100%;height:100%;overflow:hidden;background:#20131a}
+.km-frames button img{width:100%;height:100%;object-fit:cover;object-position:50% 32%;opacity:.75;transition:opacity .32s}
+.km-frames button[aria-pressed=true]{outline:2px solid #ff2447;outline-offset:-1px;box-shadow:0 0 17px #f310335e}
+.km-frames button[aria-pressed=true] img,.km-frames button:hover img{opacity:1}
+.km-frames button:focus-visible{outline:2px solid white;outline-offset:1px}
+.entrance .entrance-access{max-width:349px}
+.entrance-field:focus-within+.entrance-unlock{box-shadow:0 0 32px #ff073760,inset 0 1px 1px #ff96a0}
+@media (max-height:740px){
+ .entrance .entrance-card{--unit:min(95vw,42.5svh);padding-block:calc(7px + env(safe-area-inset-top)) calc(7px + env(safe-area-inset-bottom))}
+ .km-frames{margin:0 0 9px}
+ .entrance-card .callout{min-height:36px}
+ .entrance .entrance-note{margin-top:7px}
+}
+@media(max-height:610px){
+ .entrance .entrance-card{--unit:min(94vw,40.7svh)}
+ .entrance-card .entrance-globe{margin-top:1px}
+ .entrance-card .callout{min-height:32px}
+ .entrance .entrance-heading h1{font-size:calc(var(--unit)*.224)}
+ .entrance .byKari{font-size:calc(var(--unit)*.089)}
+}
+@media(max-height:510px) and (orientation:landscape){
+ .entrance .entrance-card{width:min(95vw,800px);display:grid;grid-template-columns:1fr 1fr;column-gap:26px;--unit:min(40vw,67svh)}
+ .entrance .entrance-globe{grid-column:1;grid-row:1/4;justify-self:center}
+ .entrance .entrance-heading{grid-column:2;grid-row:1}
+ .entrance .km-frames{grid-column:2;grid-row:2}
+ .entrance .callout{grid-column:1;grid-row:4}
+ .entrance .entrance-access{grid-column:2;grid-row:3/5;justify-self:center}
+}
+@media(prefers-reduced-motion:reduce){.km-glass .km-photo{transition:none}.km-comet{display:none}}

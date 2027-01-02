@@ -1,5 +1,5 @@
 // The Supabase publishable key identifies the project only. It grants no table access.
-// Every operation needs a separate high-entropy role proof checked by the RPC.
+// Gallery and private artwork RPCs also require a high-entropy role proof.
 const endpoint = 'https://jcwwyxxpzznkqvgxrsst.supabase.co/rest/v1/rpc/'
 const publishable = 'sb_publishable_TANxcphnW2dDnRD8_D4wGg_UzaGV86M'
 export class StorageError extends Error {
@@ -44,4 +44,12 @@ export async function launchArt(proof:string,slug:string) {
   const data=await post('studio22_art',{proof,slug})
   if(typeof data!=='string'||data.length>800000) throw new StorageError()
   return Buffer.from(data,'base64')
+}
+
+export async function publicCover(frame:number) {
+  const data=await post('studio22_cover',{frame_number:frame})
+  if(typeof data!=='string'||data.length>450000)throw new StorageError()
+  const bytes=Buffer.from(data,'base64')
+  if(bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')throw new StorageError()
+  return bytes
 }

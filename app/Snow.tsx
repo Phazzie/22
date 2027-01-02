@@ -37,7 +37,7 @@ function clearance(x:number,y:number) {
   return clamp((Math.min(top,left,right)-.59)*1.45)
 }
 
-export default function Snow({burst=0}:{burst?:number}) {
+export default function Snow({burst=0,portrait=false}:{burst?:number,portrait?:boolean}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const shake = useRef<()=>void>(()=>{})
   useEffect(()=>{
@@ -81,7 +81,7 @@ export default function Snow({burst=0}:{burst?:number}) {
         f.angle+=dt*(wind*f.spin + .15*Math.sin(time*1.3+f.phase))
         const z=f.r*Math.sin(f.angle)
         const x=cx+radius*f.r*Math.cos(f.angle), y=cy+radius*f.y
-        const clear=clearance(x,y)
+        const clear=portrait?clamp((((x-610)/278)**2+((y-450)/254)**2-.78)*1.9):clearance(x,y)
         const fade=clamp((f.y+f.h)*10)*clamp((f.bottom-f.y)*14)
         const alpha=fade*(clear+(1-clear)*clamp(z)*.35)*(.68+.29*z)
         if (alpha<.025) continue
@@ -143,7 +143,7 @@ export default function Snow({burst=0}:{burst?:number}) {
       reduced.removeEventListener('change',resume)
       document.removeEventListener('visibilitychange',resume)
     }
-  },[])
+  },[portrait])
   useEffect(()=>{shake.current()},[burst])
   return <canvas ref={canvas} aria-hidden="true"
     style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'}}/>

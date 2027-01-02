@@ -49,6 +49,7 @@ async function runLocal(t) {
     const url = new URL(req.url)
     const path = url.pathname === '/' ? '/index.html' : url.pathname
     if (files.has(path)) return new Response(files.get(path), {headers:{'Content-Type':mime[path.split('.').pop()]}})
+    if (path === '/api/cover' && /^[012]$/.test(url.searchParams.get('frame'))) return new Response(files.get('/entrance-v1.webp'),{headers:{'Content-Type':'image/webp'}})
     if (path === '/api/session') return session.fetch(req)
     if (path.startsWith('/sets/')||path==='/api/scene') {
       if (!readSession(req)) return privateJSON({},401)
@@ -159,6 +160,11 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await page.waitForFunction(()=>!document.querySelector('#entry-code').disabled)
   await page.waitForFunction(()=>document.querySelector('.entrance-globe img')?.naturalWidth>0)
   await fit('Entrance')
+  await page.locator('.km-photo.km-current').waitFor()
+  assert.match(await page.locator('.byKari').innerText(),/Kari MFing Morrison/i)
+  const firstPhoto=await page.locator('.km-current').getAttribute('src')
+  await page.locator('.entrance-globe').click()
+  await page.waitForFunction(old=>document.querySelector('.km-current')?.getAttribute('src')!==old,firstPhoto)
   const enterBox=await btn('Open studio').boundingBox()
   assert.ok(enterBox.y+enterBox.height<=568)
   await shot('entrance-320')
