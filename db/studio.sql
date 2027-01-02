@@ -13,10 +13,14 @@ create table if not exists studio.roles (
 
 create table if not exists studio.budget (
   singleton boolean primary key default true check (singleton),
-  cap integer not null default 200 check (cap between 0 and 200),
+  cap integer not null default 200 check (cap between 0 and 2000),
   paused boolean not null default false,
   revision bigint not null default 0
 );
+-- Widen the owner control for existing installations. Preserve the configured
+-- limit, pause status and every charge until the owner changes it.
+alter table studio.budget drop constraint if exists budget_cap_check;
+alter table studio.budget add constraint budget_cap_check check (cap between 0 and 2000);
 insert into studio.budget (singleton) values (true) on conflict do nothing;
 
 -- Retain the ID and cost on deletion to prevent duplicate billing or an
@@ -192,8 +196,8 @@ begin
 
   if op = 'controls' then
     if jsonb_typeof(args->'paused') is distinct from 'boolean' or jsonb_typeof(args->'limit') is distinct from 'number'
-       or (args->>'limit') !~ '^[0-9]{1,3}$' then return invalid; end if;
-    if (args->>'limit')::integer > 200 then return invalid; end if;
+       or (args->>'limit') !~ '^[0-9]{1,4}$' then return invalid; end if;
+    if (args->>'limit')::integer > 2000 then return invalid; end if;
     update studio.budget set cap = (args->>'limit')::integer, paused = (args->>'paused')::boolean where singleton;
     return ok;
   end if;

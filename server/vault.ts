@@ -1,4 +1,4 @@
-import {launchArt} from './database.js'
+import {launchArt,previewBytes} from './database.js'
 import {createCipheriv, createDecipheriv, createHash, randomBytes} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import wraps from './wraps.json' with {type:'json'}
@@ -29,6 +29,11 @@ export function vault(request:Request) {
   const gallery=derive('gallery',cookie)
   return {
     proof:packed.subarray(32).toString('base64url'),
+    async preview(id:number) {
+      if(!Number.isSafeInteger(id)||!scenes[id]) throw Error('Invalid scene')
+      const data=await previewBytes(packed.subarray(32).toString('base64url'),id)
+      return unseal(data,packed.subarray(0,32),'preview/'+id)
+    },
     async scene(i:number|string) {
       if(typeof i==='number' ? !Number.isSafeInteger(i)||!scenes[i] : !['coffee','juice','star','hawks','checkpoint'].includes(i)) throw Error('Invalid scene')
       const slug=typeof i==='string'?i:([30,34,35].includes(i)?'s'+i:null)

@@ -53,3 +53,9 @@ export async function publicCover(frame:number) {
   if(bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')throw new StorageError()
   return bytes
 }
+
+export async function previewBytes(proof:string,id:number) {
+  const data=await post('studio22_preview',{proof,scene_number:id})
+  if(typeof data!=='string'||data.length>180000)throw new StorageError()
+  return Buffer.from(data,'base64')
+}

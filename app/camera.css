@@ -1,0 +1,22 @@
+.capture22-view {
+  display:grid;place-items:center;position:relative;
+  height:clamp(140px,min(57dvh,107vw),530px);overflow:hidden;
+  background:#060607;border-radius:19px;border:1px solid #ffffff29;
+}
+.capture22-view video{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.capture22-mirror{transform:scaleX(-1)}
+.capture22-view p{position:relative;color:#fff;background:#08080ed6;padding:12px 18px;border-radius:14px;margin:12px;text-align:center}
+.capture22-shutter,.capture22-alternates{display:flex;align-items:stretch;gap:10px;margin-top:11px}
+.capture22 .primary,.capture22 .tray{margin:0;min-height:50px;line-height:1.15}
+.capture22-shutter .tray{width:52px;flex:none;border-radius:50%}
+.capture22-alternates button{flex:1;padding:8px 6px}
+.capture22-alternates button:first-child{flex:1.23}
+.capture22-alternates svg{flex:none}
+@media (orientation:landscape) and (max-height:510px){
+ .capture22{display:grid;grid-template-columns:1.15fr 1fr;gap:8px 12px;align-items:center}
+ .capture22-view{grid-row:span 2;height:max(160px,calc(90dvh - 119px))}
+ .capture22-shutter,.capture22-alternates{margin:0;gap:6px}
+ .capture22-shutter{align-self:end}
+ .capture22-alternates{align-self:start;flex-direction:column}
+ .capture22 .primary,.capture22 .tray{min-height:44px;font-size:14px;padding:7px}
+}

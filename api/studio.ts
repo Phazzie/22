@@ -74,7 +74,7 @@ export async function handle(request:Request, defer:(job:Promise<void>)=>void=wa
     if(action==='controls'||action==='resolve'){
       if(!session.admin)return privateJSON({error:'Owner access required.'},403)
       if(action==='controls'){
-        if(!Number.isInteger(limit)||limit<0||limit>200||typeof paused!=='boolean')return invalid()
+        if(!Number.isInteger(limit)||limit<0||limit>2000||typeof paused!=='boolean')return invalid()
         return privateJSON(await rpc(store.proof,'controls',{limit,paused}))
       }
       if(!validId(id))return invalid()

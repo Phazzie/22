@@ -52,7 +52,9 @@ begin
   assert public.studio22(guest,'status','{"admin":true}') =
     '{"admin":false,"paused":false,"price":40,"available":200,"limit":200,"jobs":[]}'::jsonb;
   assert public.studio22(guest,'controls','{"limit":0,"paused":true,"admin":true}')->>'code' = '403';
-  assert public.studio22(own,'controls','{"limit":201,"paused":false}')->>'code' = '400';
+  assert public.studio22(own,'controls','{"limit":2001,"paused":false}')->>'code' = '400';
+  assert public.studio22(own,'controls','{"limit":2000,"paused":false}') = ok;
+  assert public.studio22(guest,'status','{}')->>'available' = '2000';
   assert public.studio22(own,'controls','{"limit":-1,"paused":false}')->>'code' = '400';
   assert public.studio22(own,'controls','{"limit":40,"paused":"false"}')->>'code' = '400';
   assert public.studio22(own,'controls','{"limit":40,"paused":true}') = ok;

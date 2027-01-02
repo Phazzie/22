@@ -233,3 +233,8 @@ body:has(dialog[open]){overflow:hidden}
  .studio footer button{height:49px}
  .studio footer .set{height:49px;min-height:49px}
 }
+.scenes .scene-preview{display:block;width:100%;aspect-ratio:1;margin:0;background:#1d1d26;border-radius:16px;overflow:visible}
+.studio footer{gap:clamp(4px,1.4vw,9px)}
+.studio footer button:not(.set){width:17%;min-width:44px;max-width:66px}
+.studio footer .set{font-size:clamp(15px,4.6vw,21px);min-width:0;white-space:normal;line-height:1.05}
+.top button{width:44px;height:44px}

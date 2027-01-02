@@ -1,30 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import {
   Camera, Images, Settings2, Heart, X, Sparkles, Plus, Download, Share2, Trash2,
   ImagePlus, ArrowLeft, Shuffle, LoaderCircle, ChevronDown, Clock3, LayoutGrid, RefreshCw, Check
 } from 'lucide-react'
 import { lightFor, clockText, chooseScene, maySubmit } from '../lib/studio'
-import { backdrop, popScenes, castScenes, originalScenes, scenes } from '../lib/scenes'
+import { backdrop, scenes } from '../lib/scenes'
 import { asGlobe } from '../lib/compose'
-import { clearGallery, preparePhoto, savePhoto, sharePhoto, type Photo } from '../lib/photos'
+import { clearGallery, preparePhoto, readPhoto, savedSource, savePhoto, sharePhoto, type Photo } from '../lib/photos'
 import { session } from './session'
 import { usePortraits, message } from './usePortraits'
 import InstallGuide from './InstallGuide'
 import Dial, { preset } from './Dial'
 import Globe from './Globe'
-import Hawks from './Hawks'
+import { sceneNotes } from '../lib/sceneNotes'
+import CameraView from './CameraView'
+import SceneBrowser from './SceneBrowser'
+import './flow.css'
 import type { Account } from './api'
 
-type Panel = '' | 'scenes' | 'saved' | 'settings' | 'review' | 'detail' | 'select' | 'remove' | 'extra' | 'signout'
+type Panel = '' | 'progress' | 'camera' | 'scenes' | 'saved' | 'settings' | 'review' | 'detail' | 'select' | 'remove' | 'extra' | 'signout'
 const money = (cents: number) => '$' + (cents / 100).toFixed(2)
-const categories = [
-  ['Pop culture · ’90s & Y2K', [35,34,30,...popScenes.filter(i=>i!==35&&i!==34&&i!==30)]], ['With company', castScenes], ['The originals', originalScenes]
-] as const
 function budget(account: Account | null, error: string) {
   if (!account) return error || 'Checking your studio…'
   if (!account.connected) return 'AI generation isn’t connected. The studio owner needs to connect the photo service.'
   if (account.paused) return 'The owner has paused AI generation.'
-  if (account.available < account.price) return 'There isn’t enough left in the test budget for another photo.'
+  if (account.available < account.price) return 'There isn’t enough left in the shared budget for another photo.'
   return money(account.price) + ' reserved per photo · ' + money(account.available) + ' available'
 }
 
@@ -50,9 +50,25 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
   const camera = useRef<HTMLInputElement>(null)
   const asExtra = useRef(false)
   const dialog = useRef<HTMLDialogElement>(null)
-  const restored = useRef(false)
+  const [selectionReady,setSelectionReady] = useState(false)
+  const [original,setOriginal] = useState<Photo|null>(null)
+  const changedPhoto = useRef(false)
+  const sceneScroll = useRef(0)
+  const sceneParent = useRef<Panel>('')
+  const cameraParent = useRef<Panel>('')
+  const lastPick = useRef({x:0,y:0,until:0})
   const settingsKey = '22:22.settings.' + scope
-  const studio = usePortraits(scope, {fail, notify})
+  const [ready,setReady] = useState<{id:string,scene:number,backup?:Photo,warning?:string} | null>(null)
+  const [warning,setWarning] = useState('')
+  const [timeOpen,setTimeOpen] = useState(false)
+  const studio = usePortraits(scope, {fail, notify, onReady:(photo:Photo, warning?:string) => {
+    if (panel === 'progress') void show(photo,warning)
+    else {
+      fail(current => current.includes('Retrying the download') || current.includes('check this request again') ? '' : current)
+      setReady({id:photo.id,scene:photo.scene,backup:warning ? photo : undefined,warning})
+      notify('Your portrait is ready. Open it in Saved.')
+    }
+  }})
   const {api, account, connectionError, refresh, photos, save, pending, blocked, ticket} = studio
 
   function handle(e: unknown) {
@@ -65,15 +81,39 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     try { await fn() } catch (e) { handle(e) } finally { setBusy('') }
   }
   function open(next: Panel) {
+    if (next === 'select' && panel !== 'scenes') sceneParent.current = panel === 'review' ? 'review' : ''
+    if (next === 'scenes' && panel !== 'select') sceneParent.current = panel === 'review' ? 'review' : ''
+    if (next !== 'review') setTimeOpen(false)
+    if (panel === 'scenes') sceneScroll.current = dialog.current?.scrollTop ?? 0
+    if (next !== 'detail' && next !== 'remove') {
+      setResult(null)
+      setOriginal(null)
+      setGlobe('')
+      setWarning('')
+    }
     fail('')
     setPanel(next)
-    if (next === 'saved' || next === 'settings' || next === 'review') void refresh()
+    if (next === 'saved' || next === 'settings' || next === 'review' || next === 'progress') void refresh()
   }
   const pop = (next: Panel) => () => open(next)
   function gallery() { setTab('All'); open('saved') }
-  function show(photo: Photo) { setResult(photo); setFormat('photo'); setGlobe(''); open('detail') }
+  async function show(photo: Photo, note = '') {
+    setReady(current => current?.id === photo.id ? null : current)
+    setWarning(note)
+    const linked = photo.source ? (photo.source === source?.id ? source :
+      await readPhoto(scope,photo.source).catch(() => null)) : null
+    setOriginal(linked)
+    setResult(photo)
+    setFormat('photo')
+    setGlobe('')
+    open('detail')
+  }
+  function viewReady() {
+    if (ready) void work('Opening portrait', async () => show(ready.backup || await readPhoto(scope,ready.id), ready.warning))
+  }
   const close = () => {
-    if (!busy) open(panel === 'signout' ? 'settings' : panel === 'extra' ? 'review' : panel === 'remove' ? 'detail' : '')
+    if (!busy) open(panel === 'scenes' ? (sceneParent.current === 'review' && !source ? '' : sceneParent.current) : panel === 'camera' ? cameraParent.current :
+      panel === 'signout' ? 'settings' : panel === 'extra' ? 'review' : panel === 'remove' ? 'detail' : '')
   }
 
   useEffect(() => {
@@ -86,23 +126,30 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
   }, [settingsKey])
   useEffect(() => {
     if (!studio.loaded) return
-    if (!restored.current) {
-      restored.current = true
+    let live = true
+    async function restore() {
       try {
         const previous = JSON.parse(localStorage.getItem(settingsKey) || '{}')
-        const first = photos.find(p => p.kind === 'source' && p.id === previous.first)
-        if (first && !source) {
-          setSource(first)
-          setExtra(photos.find(p => p.kind === 'source' && p.id === previous.second && p.id !== first.id) || null)
-          return
-        }
+        const selected = (id:unknown) => photos.find(p => p.kind === 'source' && p.id === id)
+        const first = selected(previous.first)
+        if (!first) return
+        const second = selected(previous.second)
+        const photo = await readPhoto(scope,first.id)
+        const other = second && second.id !== first.id ? await readPhoto(scope,second.id).catch(()=>null) : null
+        if (live && !changedPhoto.current) { setSource(photo); setExtra(other) }
       } catch { /* No saved selection. */ }
+      finally { if (live) setSelectionReady(true) }
     }
+    void restore()
+    return () => {live = false}
+  }, [studio.loaded, settingsKey, scope])
+  useEffect(() => {
+    if (!selectionReady) return
     // Only explicitly saved photos can be selected again after a restart.
     const first = photos.find(p => p.id === source?.id)?.id
     const second = first && photos.find(p => p.id === extra?.id)?.id
     try { localStorage.setItem(settingsKey, JSON.stringify({scene, hour, candid, first, second})) } catch { /* optional */ }
-  }, [studio.loaded, scene, hour, candid, settingsKey, photos, source, extra])
+  }, [selectionReady, scene, hour, candid, settingsKey, photos, source, extra])
   useEffect(() => {
     if (account) { setPaused(account.paused); setCap(account.limit) }
   }, [account?.paused, account?.limit])
@@ -111,25 +158,36 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     const timer = setTimeout(() => notify(''), 3200)
     return () => clearTimeout(timer)
   }, [toast])
-  useEffect(() => {
-    if (panel) {
-      if (!dialog.current?.open) dialog.current?.showModal()
-      dialog.current?.scrollTo(0, 0)
-    } else dialog.current?.close()
+  useLayoutEffect(() => {
+    const sheet = dialog.current
+    if (!sheet) return
+    if (!panel) { sheet.close(); return }
+    if (!sheet.open) sheet.showModal()
+    else sheet.querySelector<HTMLButtonElement>('.top button')?.focus({preventScroll:true})
+    sheet.scrollTop = panel === 'scenes' ? sceneScroll.current : 0
   }, [panel])
   useEffect(() => {
-    if (result && panel === 'detail' && result.kind === 'result' && !globe) {
+    if (format === 'globe' && result && panel === 'detail' && result.kind === 'result' && !globe) {
       let live = true
       asGlobe(result.data, result.hour, result.scene).then(s => { if (live) setGlobe(s) })
-        .catch(e => { if (live) handle(e) })
+        .catch(e => { if (live) { setFormat('photo'); handle(e) } })
       return () => { live = false }
     }
-  }, [result, panel, globe])
+  }, [result, panel, globe, format])
 
   function go(i: number) {
     recents.current = [scene, ...recents.current].slice(0, 3)
     setScene(i)
-    open('')
+    open(panel === 'scenes' ? (source ? 'review' : 'select') : '')
+  }
+  // A second touch can land on an entirely different button as the sheet closes.
+  // Do not throttle keyboard, assistive clicks or a deliberate tap elsewhere.
+  function guardTap(e: MouseEvent<HTMLElement>) {
+    const last = lastPick.current
+    if (e.timeStamp < last.until && Math.hypot(last.x-e.clientX,last.y-e.clientY) < 24) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
   }
   function roll() { go(chooseScene(scene, recents.current, scenes.length, Math.random())) }
   const lastShuffle = useRef(0)
@@ -164,24 +222,31 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       setExtra(photo)
       open('review')
     } else {
+      changedPhoto.current = true
       setSource(photo)
       setExtra(null)
-      open('')
+      open('review')
     }
   }
   function pick(isCamera = false, second = false) {
     if (busy) return
     asExtra.current = second
-    const input = isCamera ? camera : picker
+    if (isCamera && typeof navigator.mediaDevices?.getUserMedia === 'function') {
+      cameraParent.current = panel
+      open('camera')
+    } else (isCamera ? camera : picker).current?.click()
+  }
+  function externalCapture(phone: boolean) {
+    open(cameraParent.current)
+    const input = phone ? camera : picker
     input.current?.click()
   }
   async function file(f?: File) {
     if (!f) return
     const second = asExtra.current
-    asExtra.current = false
     await work('Opening photo', async () => {
       const data = await preparePhoto(f)
-      const existing = photos.find(p => p.kind === 'source' && p.data === data)
+      const existing = await savedSource(scope,data).catch(() => undefined)
       choose(existing || {id:crypto.randomUUID(), kind:'source', data, created:Date.now(), favorite:false, scene, hour}, second)
     })
   }
@@ -201,12 +266,13 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       return
     }
     setTab('All')
-    open('saved')
+    open('progress')
     void studio.generate(scene, hour, source, extra, candid).catch(handle)
   }
   async function remove() {
     if (!result) return
     await studio.remove(result)
+    if (ready?.id === result.id) setReady(null)
     if (source?.id === result.id) { setSource(null); setExtra(null) }
     if (extra?.id === result.id) setExtra(null)
     setResult(null)
@@ -226,16 +292,15 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       window.dispatchEvent(new CustomEvent('studio-logout', {detail: warning}))
     })
   }
-  const original = result?.source ? photos.find(p => p.id === result.source) ||
-    (source?.id === result.source ? source : null) : null
   const out = format === 'globe' ? globe : result?.data
   const list = photos.filter(p => tab === 'All' || tab === 'Favorites' && p.favorite ||
     tab === 'Photos' && p.kind === 'source' || tab === 'Portraits' && p.kind === 'result')
   const showJobs = tab === 'All' || tab === 'Portraits'
   const remote = showJobs ? account?.jobs.filter(j => !photos.some(p => p.id === j.id)) || [] : []
   const titles = {
-    '':'', saved:'Saved', settings:'Your studio', detail:result?.kind === 'source' ? 'Your photo' : scenes[result?.scene ?? 0][0],
-    remove:'Delete photo?', review:'Set the hour', scenes:'Choose a scene', select:'Put me in',
+    '':'', camera:'Camera', saved:'Saved', settings:'Your studio', detail:result?.kind === 'source' ? 'Your photo' : scenes[result?.scene ?? 0][0],
+    remove:'Delete photo?', review:'Review your photo', scenes:'Choose a scene', select:source ? 'Change photo' : 'Add your photo',
+    progress:pending ? 'Creating portrait…' : 'Portrait status',
     extra:'Second photo', signout:'Sign out and clear this gallery?'
   }
   const status = <>
@@ -244,17 +309,26 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     {toast && !error && <div className="toast" role="status">{toast}</div>}
   </>
   const second = panel === 'extra'
+  const activeScene = ticket?.scene ?? account?.jobs.find(j => j.state === 'pending')?.scene ?? scene
+  const progress = ticket ? pop('progress') : gallery
   const references = photos.filter(p => p.kind === 'source' && (!second || p.id !== source?.id))
   const opener = <div className="row">
-    <button className="tray" onClick={() => pick(true, second)}><Camera/>Camera</button>
-    <button className="tray" onClick={() => pick(false, second)}><ImagePlus/>Photo library</button>
+    <button className="tray" onClick={() => pick(true, second)}><Camera/>Take photo</button>
+    <button className="primary" onClick={() => pick(false, second)}><ImagePlus/>Upload photo</button>
   </div>
-  return <main>
+  return <main onPointerDownCapture={guardTap} onPointerUpCapture={guardTap}
+    onClickCapture={e => {
+      if (!e.detail) return
+      guardTap(e)
+      if (!e.isPropagationStopped() && (e.target as Element).closest('.scenes button, .sceneCount button, .generate22, .thumbs button, .top button, .reviewPhotos button')) {
+        lastPick.current = {x:e.clientX,y:e.clientY,until:e.timeStamp+350}
+      }
+    }}>
     <input hidden ref={camera} type="file" accept="image/*" capture="user" onChange={e => { void file(e.target.files?.[0]); e.target.value='' }}/>
     <input hidden ref={picker} type="file" accept="image/*,.heic,.heif" onChange={e => { void file(e.target.files?.[0]); e.target.value='' }}/>
-    <div className="studio" inert={!!busy}>
+    <div className="studio" inert={!!busy || !!panel}>
       <header>
-        <button aria-label="Browse scenes" onClick={pop('scenes')}><LayoutGrid/></button>
+        <button className="browse22" aria-label="Browse scenes" onClick={pop('scenes')}><LayoutGrid/>Scenes</button>
         <button className="sceneName" onClick={pop('scenes')}>{scenes[scene][0]} <ChevronDown size={14}/></button>
         <button aria-label="Studio settings" onClick={pop('settings')}><Settings2/></button>
       </header>
@@ -267,67 +341,93 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       <Dial hour={hour} set={setHour}/>
       <footer>
         <button onClick={() => pick(true)}><Camera/><span>Camera</span></button>
-        <button className="set" onClick={pending ? gallery : pop(source ? 'review' : 'select')}>
-          {pending ? 'Check progress' : source ? 'Set the hour' : 'Put me in'}
+        <button onClick={() => pick()}><ImagePlus/><span>Upload</span></button>
+        <button className="set" onClick={pending ? progress : ready ? viewReady : pop(source ? 'review' : 'select')}>
+          {pending ? 'Check progress' : ready ? 'View portrait' : source ? 'Review photo' : 'Add photo'}
         </button>
         <button onClick={gallery}><Images/><span>Saved</span>{pending && <i/>}</button>
       </footer>
     </div>
     {!panel && status}
-    <dialog ref={dialog} aria-labelledby="title" onCancel={e => {e.preventDefault(); close()}} onClick={e => {if (e.target === dialog.current) close()}}>
+    <dialog ref={dialog} data-panel={panel} aria-labelledby="title" onCancel={e => {e.preventDefault(); close()}} onClick={e => {if (e.target === dialog.current) close()}}>
       <div className="inside"><div inert={!!busy}>
-        <div className="top"><h2 id="title">{titles[panel]}</h2><button aria-label="Close" onClick={close}><X/></button></div>
-        {panel === 'scenes' && <>
-          <Hawks select={()=>go(35)}/>
-          <p>{source ? 'Choose a setting for your portrait.' : 'Choose a setting, then tap Put me in to add your photo.'}</p>
-          {categories.map(([label,ids]) => <section key={label} aria-label={label}><h3>{label}</h3>
-            <div className="scenes">{ids.map(i => <button key={i} onClick={() => go(i)} className={i === scene ? 'active' : ''}>
-              <img loading="lazy" src={backdrop(i)} alt=""/><span>{scenes[i][0]}</span>
-            </button>)}</div>
-          </section>)}
-          <button className="tray" onClick={roll}><Shuffle/>Surprise me</button>
-        </>}
+        <div className="top">
+          {panel==='select' && <button aria-label="Back to scenes" onClick={pop('scenes')}><ArrowLeft/></button>}
+          <h2 id="title">{titles[panel]}</h2><button aria-label="Close" onClick={close}><X/></button></div>
+        {panel === 'camera' && <CameraView onCapture={f => void file(f)}
+          onPhone={() => externalCapture(true)} onUpload={() => externalCapture(false)}/>}
+        {panel === 'scenes' && <SceneBrowser scene={scene} onPick={go} onShuffle={roll}/>}
         {(panel === 'select' || second) && <>
-          {!second && <div className="chosen"><img src={backdrop(scene)} alt=""/><div><small>Selected scene</small><h3>{scenes[scene][0]}</h3></div></div>}
-          <p>{second ? 'Choose another solo photo of you. A wider view helps show your build and proportions.' :
-            'Use a clear photo of just you, with your usual glasses if you wear them. A well-lit face helps the AI keep your likeness.'}</p>
-          {opener}
+          {second ? <p>Choose another solo photo of you. A wider view helps show your build and proportions.</p> :
+            <section className="sceneLook">
+              <div className="lookTitle"><h3>{scenes[scene][0]}</h3><button onClick={pop('scenes')}>Change scene</button></div>
+              <img key={scene} src={backdrop(scene)} alt="Selected scene"/>
+              <p>{sceneNotes[scene]}</p>
+            </section>}
+          <div className="photoActions">
+            {!second && <p>Choose a solo photo. You’ll review it before the AI puts you in the scene.</p>}
+            {opener}
+          </div>
           {references.length > 0 && <><h3 className="minor">Saved photos</h3>
-            <div className="thumbs">{references.map(p => <button key={p.id} onClick={() => choose(p, second)}>
-              <img alt="Use saved photo" src={p.data}/></button>)}</div></>}
+            <div className="thumbs">{references.map(p => <button key={p.id} onClick={() => void work('Opening photo',async () => choose(await readPhoto(scope,p.id),second))}>
+              <img alt="Use saved photo" src={p.thumb}/></button>)}</div></>}
           {!second && source && <>
             <button className="tray" onClick={pop('review')}>Keep current photo</button>
             <button className="link" onClick={() => { setSource(null); setExtra(null); open('') }}>Remove selection</button>
           </>}
         </>}
         {panel === 'review' && source && <>
-          <div className="reviewPhotos">
-            <button onClick={pop('select')}><img src={source.data} alt="Original photo"/>Your photo</button>
-            <Plus size={20}/>
-            <button onClick={pop('scenes')}><img src={backdrop(scene)} alt="Scene reference"/>{scenes[scene][0]}</button>
+          <div className="reviewScroll" role="region" aria-label="Photo and scene options">
+            <section className="review22">
+              <div className="reviewPhotos">
+                <button aria-label="Change photo" onClick={pop('select')}><img src={source.data} alt="Original photo"/>Change photo</button>
+                <Plus size={18}/>
+                <button aria-label="Change scene" onClick={pop('scenes')}><img key={scene} src={backdrop(scene)} alt="Scene reference"/>Change scene</button>
+              </div>
+              <h3>{scenes[scene][0]}</h3>
+              <p>{sceneNotes[scene]}</p>
+            </section>
+            <div className="summary"><span>{clockText(hour)} · {lightFor(hour)}</span>
+              <button aria-expanded={timeOpen} onClick={() => setTimeOpen(!timeOpen)}>{timeOpen ? 'Done' : 'Change time'}</button>
+            </div>
+            {timeOpen && <input className="reviewHour" type="range" aria-label="Lighting time" min="0" max="1439"
+              value={Math.round(hour*60)} onChange={e => setHour(Number(e.target.value)/60)} aria-valuetext={clockText(hour)}/>}
+            <div className="angles">
+              {extra ? <button className="tray" onClick={() => setExtra(null)}><img src={extra.data} alt="Second photo"/>Remove second photo<X size={16}/></button>
+                : <button className="tray" onClick={pop('extra')}><Plus/>Second photo · optional</button>}
+              <button className="tray" disabled={!unsaved.length} onClick={remember}>{unsaved.length ? 'Save for reuse' : <><Check/>Saved</>}</button>
+            </div>
+            <div className="tabs" role="group" aria-label="Portrait pose">
+              <button aria-pressed={!candid} onClick={() => setCandid(false)}>Keep my pose</button>
+              <button aria-pressed={candid} onClick={() => setCandid(true)}>Candid</button>
+            </div>
+            <p className="note">{candid ? 'Allow a natural change of pose and expression.' : 'Use your first photo’s angle and expression.'} AI can change your features or build.</p>
+            <details className="direction"><summary>Scene details</summary><p>{scenes[scene][1]}</p></details>
           </div>
-          <div className="summary"><span>{clockText(hour)} · {lightFor(hour)}</span>
-            <button onClick={pop('')}>Change time</button>
+          <div className="confirm22">
+            {blocked ? <button className="primary" onClick={progress}>{pending ? 'Check progress' : 'Review request in Saved'}</button> : <>
+              {eligible && <p>OpenAI will blend your {extra ? 'photos' : 'photo'} into this scene and save a private portrait.</p>}
+              <button disabled={!eligible} onClick={generate} className="primary generate22"><Sparkles size={19}/>Generate photo</button>
+              <p className="budget" role="status">{budget(account, connectionError)}</p>
+              {!eligible && <button className="link" onClick={() => void refresh()}><RefreshCw/>Check again</button>}
+            </>}
           </div>
-          <details className="direction"><summary>Scene details</summary><p>{scenes[scene][1]}</p></details>
-          <div className="angles">
-            {extra ? <button className="tray" onClick={() => setExtra(null)}><img src={extra.data} alt="Second photo"/>Remove second photo<X size={16}/></button>
-              : <button className="tray" onClick={pop('extra')}><Plus/>Second photo · optional</button>}
-            <button className="tray" disabled={!unsaved.length} onClick={remember}>{unsaved.length ? 'Save for reuse' : <><Check/>Saved</>}</button>
-          </div>
-          <div className="tabs" role="group" aria-label="Portrait pose">
-            <button aria-pressed={!candid} onClick={() => setCandid(false)}>Keep my pose</button>
-            <button aria-pressed={candid} onClick={() => setCandid(true)}>Candid</button>
-          </div>
-          <p className="note">{candid ? 'Allow a natural change of pose and expression.' : 'Use your first photo’s angle and expression.'} AI can change your features or build.</p>
-          <hr/>
-          {blocked ? <button className="tray" onClick={gallery}>Check existing request in Saved</button> :
-            <p className="budget" role="status">{budget(account, connectionError)}</p>}
-          {eligible && <p className="note">Generate sends your {extra ? 'photos' : 'photo'} and scene to OpenAI and saves the result privately.</p>}
-          <button disabled={!eligible} onClick={generate} className="primary"><Sparkles size={19}/>Generate photo</button>
-          {!eligible && !blocked && <button className="link" onClick={() => void refresh()}><RefreshCw/>Check again</button>}
         </>}
+        {panel === 'progress' && <section className="progress22">
+          <img src={backdrop(activeScene)} alt="Scene reference"/>
+          <h3>{scenes[activeScene][0]}</h3>
+          {pending ? <>
+            <p role="status"><LoaderCircle className="spin" size={20}/>{connectionError || (studio.sending ? 'Sending your photo…' : studio.ticketKnown ? 'Blending your photo into the scene…' : 'Checking your request…')}</p>
+            <p>Your portrait will open here when it’s ready. You can also find it in Saved.</p>
+            <button className="tray" onClick={() => void work('Checking status',async()=>{await refresh()})}><RefreshCw/>Check status</button>
+          </> : ready ? <button className="primary" onClick={viewReady}>View portrait</button> : <>
+            {!error && <p>Check Saved for the status of this portrait.</p>}
+            {source && <button className="primary" onClick={pop('review')}>Back to review</button>}
+          </>}
+          <button className="link" onClick={gallery}><Images/>Open Saved</button>
+        </section>}
         {panel === 'saved' && <>
+          {ready && <button className="primary" onClick={viewReady}>View {scenes[ready.scene][0]} portrait</button>}
           {opener}
           <div className="tabs">{['All','Photos','Portraits','Favorites'].map(t =>
             <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
@@ -335,7 +435,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
           {showJobs && ticket && !studio.ticketKnown && <p role="status" className="job"><LoaderCircle className="spin"/>Checking your portrait request…</p>}
           {remote.map(j => {
             const ready = j.state === 'done'
-            const waiting = j.state === 'pending' || studio.sending && j.id === ticket?.id
+            const waiting = j.state === 'pending' || j.id === ticket?.id
             const label = waiting ? 'Creating portrait…' : ready ? 'Open portrait' : j.reason ||
               (j.state === 'unknown' ? 'Waiting for owner review' : 'Couldn’t finish this photo')
             return <button key={j.id} className="job" disabled={waiting || !ready}
@@ -347,17 +447,18 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
             {tab === 'Favorites' ? 'Tap the heart on a saved photo to keep it here.' :
               tab === 'Portraits' ? 'Your AI portraits will appear here.' :
               'Take a photo or choose one from your library. Tap Save for reuse when you review it.'}</p>}
-          <div className="thumbs">{list.map(p => <button onClick={() => show(p)} key={p.id}>
-            <img loading="lazy" alt={p.kind === 'source' ? 'Saved photo' : scenes[p.scene][0] + ' AI portrait'} src={p.data}/>
+          <div className="thumbs">{list.map(p => <button onClick={() => void work('Opening photo',async () => show(await readPhoto(scope,p.id)))} key={p.id}>
+            <img loading="lazy" alt={p.kind === 'source' ? 'Saved photo' : scenes[p.scene][0] + ' AI portrait'} src={p.thumb}/>
             {p.favorite && <Heart fill="white"/>}</button>)}</div>
           <p className="note">Your saved photos and favorites stay on this device. AI portraits also have a private server copy.</p>
         </>}
         {panel === 'detail' && result && <>
+          {warning && <p role="status">{warning}</p>}
           <img className="hero" alt="Selected photo" src={format === 'original' && original ? original.data : out || result.data}/>
           <div className="tabs">
             {result.kind === 'result' && <>
               <button aria-pressed={format === 'photo'} onClick={() => setFormat('photo')}>Clean</button>
-              <button disabled={!globe} aria-pressed={format === 'globe'} onClick={() => setFormat('globe')}>Globe</button>
+              <button aria-pressed={format === 'globe'} onClick={() => setFormat('globe')}>Globe</button>
               {original && <button aria-pressed={format === 'original'} onClick={() => setFormat('original')}>Original</button>}
             </>}
             <button aria-label="Favorite" aria-pressed={result.favorite} onClick={() => void work('Updating', async () => {
@@ -366,6 +467,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               setResult(photo)
             })}><Heart size={19} fill={result.favorite ? '#ffb968' : 'none'}/>{result.kind === 'source' && 'Favorite'}</button>
           </div>
+          {format === 'globe' && !globe && <p role="status">Preparing globe…</p>}
           {format === 'original' ? <p>Original photo for comparison</p> : <div className="row">
             <button className="tray" disabled={!out} onClick={() => {if (out) savePhoto(out, format === 'globe' ? '22-22-globe' : '22-22-photo')}}><Download/>Download</button>
             <button className="tray" disabled={!out} onClick={() => {if (out) void sharePhoto(out,'22-22').catch(handle)}}><Share2/>Share</button>
@@ -385,11 +487,11 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
         {panel === 'settings' && <>
           <hr/><h3>AI portraits</h3>
           <p role="status">{budget(account, connectionError)}</p>
-          {account && <p>Test budget · {money(account.available)} of {money(account.limit)} left after charges and holds.</p>}
-          <button className="tray" onClick={() => void refresh()}><RefreshCw/>Check status</button>
+          {account && <p>Shared budget · {money(account.available)} of {money(account.limit)} left after charges and holds.</p>}
+          <button className="tray" onClick={() => void work('Checking status',async()=>{await refresh()})}><RefreshCw/>Check status</button>
           {account?.admin && <>
             <h3 className="minor">Owner controls</h3>
-            <label className="range">Test limit · {money(cap)}<input type="range" min="0" max="200" value={cap} onChange={e => setCap(Number(e.target.value))}/></label>
+            <label className="range">Total limit · {money(cap)}<input type="range" min="0" max="2000" value={cap} onChange={e => setCap(Number(e.target.value))}/></label>
             <label className="pause"><input type="checkbox" checked={paused} onChange={e => setPaused(e.target.checked)}/>Pause paid requests</label>
             <button className="tray" onClick={() => void work('Saving', async () => {
               await api.update({action:'controls', paused, limit:cap})
@@ -405,7 +507,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
           </>}
           <hr/><h3>22:22 · Kari’s photo studio</h3>
           <button className="tray" onClick={()=>{dialog.current?.close(); open('');replay()}}>Replay the opening</button>
-          <p>Swipe the globe to browse scenes. Tap Put me in to choose your photo, then Set the hour to review it. Drag the dial to change the light. Tap the clock to reset to 22:22.</p>
+          <p>Tap Scenes to search for a template, or swipe the globe. Take a photo, upload one or reuse a saved photo. Review the photo and scene together, then tap Generate photo. The finished portrait opens automatically. Drag the dial to change the light. Tap the clock to reset to 22:22.</p>
           <button className="tray" aria-pressed={shake} onClick={() => void toggleMotion().catch(handle)}><Shuffle/>Shake to shuffle · {shake ? 'On' : 'Off'}</button>
           <hr/><h3>Private photos</h3>
           <p>Only Generate photo sends your references through the studio to OpenAI. Save for reuse keeps them on this device. Deleting a portrait from the studio doesn’t control provider retention.</p>

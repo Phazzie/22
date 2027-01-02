@@ -1,0 +1,46 @@
+.studio header .browse22{width:auto;min-width:65px;font-size:12px;gap:4px;color:#ffd4a2}
+.studio header .browse22 svg{width:17px}
+.studio header .sceneName{min-width:0;line-height:1.1}
+.top:has(>button:first-child) h2{font-size:21px}
+.sceneLook img,.progress22 img{width:100%;height:clamp(124px,34dvh,340px);object-fit:contain;display:block;border-radius:17px;background:#09090b}
+.lookTitle{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.lookTitle button,.summary button,.reviewPhotos button{color:var(--accent);font-size:14px;font-weight:550}
+.lookTitle button,.summary button{min-height:44px;flex-shrink:0}
+.lookTitle h3,.review22 h3,.progress22 h3{font:800 26px/1.02 Rink,Arial,sans-serif;letter-spacing:.01em}
+.sceneLook p,.review22 p,.progress22 p{font-size:15px;line-height:1.4;margin:10px 0 14px;color:#e7e5e6}
+.photoActions{margin:9px 0;padding-top:9px;border-top:1px solid var(--line)}
+.photoActions p{font-size:14px;margin:5px 0 9px;color:#c9c8cf}
+.inside .row>.primary,.inside .row>.tray{font-size:clamp(13px,3.8vw,16px);min-height:50px;line-height:1.08;gap:6px;padding:10px 5px}
+.inside .row>.primary svg{width:20px}
+.review22 .reviewPhotos{grid-template-columns:minmax(0, .75fr) 18px minmax(0,1.25fr);gap:5px;margin:0 0 14px}
+.review22 .reviewPhotos button img{object-fit:contain;height:clamp(90px,19dvh,178px)}
+.review22 p{margin:5px 0}
+.reviewHour{width:100%;min-height:44px;accent-color:var(--accent)}
+.confirm22{background:#111114;padding:10px 0 max(7px,env(safe-area-inset-bottom));text-align:center}
+.confirm22 p{font-size:13px;line-height:1.35;margin:3px 0;color:#d0cfd5}
+.confirm22 .budget{color:var(--accent)}
+.confirm22 button.primary{min-height:52px;font-size:18px;font-weight:650}
+dialog[data-panel=review] .inside{padding-bottom:2px}
+.progress22{text-align:center}
+.progress22 h3{margin-top:16px}
+.progress22 p[role=status]{display:flex;justify-content:center;align-items:center;gap:8px;color:var(--accent)}
+@media(max-height:640px){
+ .confirm22{padding-top:4px}.confirm22 p{font-size:12px}
+ .review22 .reviewPhotos{margin-bottom:7px}.review22 p{font-size:14px}
+}
+@media(max-height:450px){
+ .sceneLook img,.progress22 img{height:135px}
+}
+/* The action occupies its own row. Neither a short screen nor enlarged text
+   should put a tappable option underneath the Generate button. */
+dialog[data-panel=review] .inside>div:first-child{display:flex;flex-direction:column;max-height:calc(91dvh - 42px - env(safe-area-inset-bottom))}
+dialog[data-panel=review] .top,.confirm22{position:static;flex-shrink:0;box-shadow:none}
+.reviewScroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding-bottom:4px;scrollbar-width:thin}
+.confirm22{border-top:1px solid var(--line)}
+@media(max-height:660px) and (max-width:500px){
+ dialog[data-panel=review] .inside>div:first-child{max-height:calc(100dvh - 29px - env(safe-area-inset-bottom))}
+}
+@media(max-height:450px){
+ dialog[data-panel=review] .inside>div:first-child{max-height:none}
+ .reviewScroll{overflow:visible}
+}

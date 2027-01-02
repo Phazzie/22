@@ -245,7 +245,9 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     await reset()
     const controls = {action:'controls',limit:40,paused:true}
     await send(guest,controls,403)
-    await send(owner,{...controls,limit:201},400)
+    await send(owner,{...controls,limit:2001},400)
+    await send(owner,{...controls,limit:2000})
+    assert.equal((await status(guest)).available,2000)
     await send(owner,controls)
     await send(guest,edit(),409)
     await send(owner,{...controls,paused:false})

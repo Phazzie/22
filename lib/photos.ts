@@ -11,7 +11,10 @@ export interface Photo {
   label?: string
 }
 
+export type PhotoPreview = Omit<Photo, 'data'> & { thumb: string }
 type Stored = { scope: string; id: string; item: Photo }
+type IndexedPreview = { scope:string; id:string; preview:PhotoPreview; fingerprint?:string }
+const previewName = 'previews'
 const storeName = 'photos'
 
 function storageError(cause: unknown): Error {
@@ -32,15 +35,23 @@ function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let request: IDBOpenDBRequest
     try {
-      request = indexedDB.open('2222.private', 1)
+      request = indexedDB.open('2222.private', 2)
     } catch (err) {
       reject(storageError(err))
       return
     }
     let blocked = false
     request.onupgradeneeded = () => {
-      const table = request.result.createObjectStore(storeName, {keyPath: ['scope', 'id']})
-      table.createIndex('scope', 'scope')
+      const db = request.result
+      // Leave all version-one photos in place. Only a signed-in gallery builds
+      // its missing previews, one at a time, outside the upgrade transaction.
+      if (!db.objectStoreNames.contains(storeName)) {
+        const table = db.createObjectStore(storeName, {keyPath: ['scope', 'id']})
+        table.createIndex('scope', 'scope')
+      }
+      const previews = db.createObjectStore(previewName, {keyPath: ['scope', 'id']})
+      previews.createIndex('scope', 'scope')
+      previews.createIndex('source', ['scope','fingerprint'])
     }
     request.onblocked = () => {
       blocked = true
@@ -57,17 +68,17 @@ function database(): Promise<IDBDatabase> {
 }
 
 async function run<T>(
-  scope: string, mode: IDBTransactionMode, issue: (table: IDBObjectStore) => IDBRequest<T>
+  scope: string, mode: IDBTransactionMode, issue: (table: IDBObjectStore, previews: IDBObjectStore) => IDBRequest<T>
 ): Promise<T> {
   if (!scope?.trim()) throw new Error('Sign in to access your gallery.')
   const db = await database()
   try {
     return await new Promise<T>((resolve, reject) => {
-      const txn = db.transaction(storeName, mode)
-      const request = issue(txn.objectStore(storeName))
+      const txn = db.transaction([storeName, previewName], mode)
+      const request = issue(txn.objectStore(storeName), txn.objectStore(previewName))
       // A successful put may still be rolled back when the device is out of space.
       txn.oncomplete = () => resolve(request.result)
-      txn.onabort = () => reject(txn.error || request.error)
+      txn.onabort = () => reject(txn.error)
     })
   } catch (err) {
     throw storageError(err)
@@ -76,9 +87,100 @@ async function run<T>(
   }
 }
 
-export async function listPhotos(scope: string): Promise<Photo[]> {
-  const rows: Stored[] = await run(scope, 'readonly', table => table.index('scope').getAll(scope))
-  return rows.map(row => row.item).sort((a,b) => b.created - a.created)
+export async function readPhoto(scope:string, id:string): Promise<Photo> {
+  const row: Stored | undefined = await run(scope, 'readonly', table => table.get([scope,id]))
+  if (!row) throw new Error('This photo is no longer saved on this device.')
+  return row.item
+}
+
+async function fingerprint(data:string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data))
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+}
+
+async function thumbnail(data:string) {
+  const img = new Image()
+  const canvas = document.createElement('canvas')
+  let timer:number | undefined
+  try {
+    img.src = data
+    await Promise.race([
+      img.decode(),
+      new Promise<never>((_,reject)=>{timer=window.setTimeout(reject,5000)})
+    ])
+    const side = Math.min(img.naturalWidth,img.naturalHeight)
+    const edge = Math.min(192,side)
+    canvas.width = canvas.height = edge
+    const ctx = canvas.getContext('2d')
+    if (!ctx || !edge) return '/icon-192.png'
+    ctx.drawImage(img, (img.naturalWidth-side)/2, (img.naturalHeight-side)/2, side, side, 0, 0, edge, edge)
+    const out = canvas.toDataURL('image/jpeg', .8)
+    return out.startsWith('data:image/jpeg;base64,') ? out : '/icon-192.png'
+  } catch {
+    // A missing preview must never cost the user the original.
+    return '/icon-192.png'
+  } finally {
+    window.clearTimeout(timer)
+    img.removeAttribute('src')
+    canvas.width = canvas.height = 0
+  }
+}
+
+async function indexPhoto(scope:string, item:Photo): Promise<IndexedPreview> {
+  const {data,...metadata} = item
+  const preview = {...metadata,thumb:await thumbnail(data)}
+  return {scope, id:item.id, preview,
+    fingerprint:item.kind === 'source' ? await fingerprint(data) : undefined}
+}
+
+async function fillMissing(scope:string) {
+  const [keys, indexed] = await Promise.all([
+    run(scope,'readonly', photos => photos.index('scope').getAllKeys(scope)),
+    run(scope,'readonly', (_,previews) => previews.index('scope').getAllKeys(scope))
+  ])
+  const known = new Set(indexed.map(key => (key as string[])[1]))
+  for (const key of keys) {
+    const id = (key as string[])[1]
+    if (known.has(id)) continue
+    const row: Stored | undefined = await run(scope,'readonly',photos => photos.get(key))
+    if (!row) continue
+    const record = await indexPhoto(scope, row.item)
+    await run(scope, 'readwrite', (photos, previews) => {
+      // Another window may have updated a favorite, removed the image, or
+      // signed out while the thumbnail decoded. Never resurrect old data.
+      const present = photos.getKey(key)
+      const current = previews.getKey(key)
+      current.onsuccess = () => {
+        if (present.result && !current.result) previews.put(record)
+      }
+      return current
+    })
+  }
+}
+
+const indexing = new Map<string, Promise<void>>()
+function ready(scope:string) {
+  let pending = indexing.get(scope)
+  if (!pending) {
+    pending = fillMissing(scope).catch(error => { indexing.delete(scope); throw error })
+    indexing.set(scope,pending)
+  }
+  return pending
+}
+
+export async function listPhotos(scope:string):Promise<PhotoPreview[]> {
+  await ready(scope)
+  const rows:IndexedPreview[] = await run(scope,'readonly',(_,previews) => previews.index('scope').getAll(scope))
+  return rows.map(row=>row.preview).sort((a,b)=>b.created-a.created)
+}
+
+export async function savedSource(scope:string, data:string):Promise<Photo|undefined> {
+  await ready(scope)
+  const key = await fingerprint(data)
+  const found:IndexedPreview|undefined = await run(scope,'readonly',(_,previews) => previews.index('source').get([scope,key]))
+  if (!found) return
+  const item = await readPhoto(scope,found.id)
+  return item.kind==='source' && item.data===data ? item : undefined
 }
 
 function imageHeader(data: string): RegExpMatchArray {
@@ -89,38 +191,87 @@ function imageHeader(data: string): RegExpMatchArray {
   return header
 }
 
-export async function putPhoto(scope: string, item: Photo): Promise<void> {
+export async function putPhoto(scope: string, item: Photo): Promise<PhotoPreview> {
   if (!item.id?.trim()) throw new Error('Missing photo ID.')
   imageHeader(item.data)
-  await run(scope, 'readwrite', table => table.put({scope, id: item.id, item}))
+  const record = await indexPhoto(scope,item)
+  await run(scope, 'readwrite', (photos,previews) => {
+    previews.put(record)
+    return photos.put({scope, id:item.id, item})
+  })
+  return record.preview
 }
 
 export async function deletePhoto(scope: string, id: string): Promise<void> {
   if (!id?.trim()) throw new Error('Missing photo ID.')
-  await run(scope, 'readwrite', table => table.delete([scope, id]))
+  await run(scope, 'readwrite', (photos,previews) => {
+    previews.delete([scope,id])
+    return photos.delete([scope,id])
+  })
 }
 
+const smaller = 'This photo is too large to open safely. Use your camera’s standard resolution or choose a smaller copy.'
+const unreadable = 'This device can’t open that photo. For HEIC, export as JPEG in Photos and try again.'
+
 async function decode(file: File): Promise<{image: HTMLImageElement | ImageBitmap; release: () => void}> {
-  if (typeof createImageBitmap === 'function') {
-    try {
-      const bitmap = await createImageBitmap(file, {imageOrientation: 'from-image'})
-      return {image: bitmap, release: () => bitmap.close()}
-    } catch {
-      // Some Safari versions decode HEIC only through an image element.
-    }
-  }
+  // Probe a detached image. The natural dimensions already reflect EXIF rotation.
+  // Never allocate a canvas or ask for a full-sized bitmap just to measure it.
+  const img = new Image()
+  img.decoding = 'async'
   const url = URL.createObjectURL(file)
+  const release = () => {
+    img.onload = img.onerror = null
+    img.removeAttribute('src')
+    URL.revokeObjectURL(url)
+  }
+  let timer: number | undefined
+  let expired = false
+  const deadline = new Promise<never>((_,reject) => {
+    timer = window.setTimeout(() => {
+      expired = true
+      reject(new Error('Opening your photo took too long. Try taking another photo or choose a smaller one.'))
+    }, 15000)
+  })
   try {
-    const img = new Image()
-    await new Promise<void>((resolve, reject) => {
+    const loaded = new Promise<void>((resolve,reject) => {
       img.onload = () => resolve()
-      img.onerror = () => reject(new Error('Unsupported photo'))
+      img.onerror = () => reject(new Error(unreadable))
       img.src = url
     })
-    return {image: img, release: () => URL.revokeObjectURL(url)}
-  } catch {
-    URL.revokeObjectURL(url)
-    throw new Error('This device can’t open that photo. For HEIC, export as JPEG in Photos and try again.')
+    await Promise.race([loaded, deadline])
+    const w = img.naturalWidth, h = img.naturalHeight
+    if (!w || !h) throw new Error(unreadable)
+    if (w*h > 64_000_000 || Math.max(w,h) > 16384) throw new Error(smaller)
+    if (typeof createImageBitmap === 'function') {
+      const scale = Math.min(1, 1024 / Math.max(w,h))
+      const width = Math.max(1, Math.round(w*scale))
+      const height = Math.max(1, Math.round(h*scale))
+      // A timed-out native decode can finish after the user has already retried.
+      const request = createImageBitmap(img, {
+        imageOrientation:'from-image', resizeWidth:width, resizeHeight:height, resizeQuality:'high'
+      }).then(bitmap => {
+        if (expired) bitmap.close()
+        return bitmap
+      }).catch(() => null)
+      const bitmap = await Promise.race([request, deadline])
+      if (bitmap && bitmap.width===width && bitmap.height===height) {
+        release()
+        return {image: bitmap, release: () => bitmap.close()}
+      }
+      bitmap?.close()
+    }
+    // Older browsers may reject bitmap options or only decode HEIC via <img>.
+    // Do not attempt a second, full-resolution decode of a high-MP shot.
+    if (w*h > 16_000_000) throw new Error(smaller)
+    if (typeof img.decode==='function') {
+      await Promise.race([img.decode().catch(() => { throw new Error(unreadable) }), deadline])
+    }
+    return {image: img, release}
+  } catch (error) {
+    release()
+    throw error
+  } finally {
+    window.clearTimeout(timer)
   }
 }
 
@@ -131,11 +282,12 @@ export async function preparePhoto(file: File): Promise<string> {
     ((!file.type || file.type === 'application/octet-stream') && /\.(jpe?g|png|webp|avif|heif|heic)$/i.test(file.name))
   if (!ok) throw new Error('Choose a JPEG, PNG, WebP, AVIF or HEIC photo.')
   const {image, release} = await decode(file)
+  let canvas: HTMLCanvasElement | undefined
   try {
     const {width, height} = image
     if (!width || !height) throw new Error('Couldn’t read that photo. Choose another one.')
     const scale = Math.min(1, 1024 / Math.max(width, height))
-    const canvas = document.createElement('canvas')
+    canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(width * scale))
     canvas.height = Math.max(1, Math.round(height * scale))
     const context = canvas.getContext('2d', {alpha: false})
@@ -144,6 +296,7 @@ export async function preparePhoto(file: File): Promise<string> {
     context.fillRect(0,0,canvas.width,canvas.height)
     context.imageSmoothingQuality = 'high'
     context.drawImage(image,0,0,canvas.width,canvas.height)
+    if (context.isContextLost?.()) throw new Error(smaller)
     // Re-encoding only the oriented pixels drops source EXIF, GPS and device tags.
     let result = canvas.toDataURL('image/jpeg', 0.92)
     // Leave room for two original photos in one request, even for noisy images.
@@ -152,6 +305,7 @@ export async function preparePhoto(file: File): Promise<string> {
     if (!result.startsWith('data:image/jpeg;base64,')) throw new Error('Couldn’t process that photo. Try a smaller image.')
     return result
   } finally {
+    if (canvas) canvas.width = canvas.height = 0
     release()
   }
 }
@@ -205,19 +359,17 @@ export async function sharePhoto(data: string, filename: string): Promise<void> 
 // Delete this signed-in user's records in one transaction on explicit sign-out.
 // Never clear other users' galleries or delete a remote AI result here.
 export async function clearGallery(scope:string): Promise<void> {
-  if (!scope.trim()) throw new Error('Please sign in again.')
-  const db = await database()
-  try {
-    await new Promise<void>((resolve,reject)=>{
-      const txn = db.transaction(storeName,'readwrite')
-      txn.oncomplete = ()=>resolve()
-      txn.onabort = ()=>reject(txn.error)
-      const entries=txn.objectStore(storeName).index('scope').openCursor(IDBKeyRange.only(scope))
-      entries.onsuccess=()=>{
-        const cursor=entries.result
-        if(cursor){cursor.delete();cursor.continue()}
+  await run(scope,'readwrite',(photos,previews) => {
+    const remove = (table:IDBObjectStore) => {
+      const entries = table.index('scope').openKeyCursor(IDBKeyRange.only(scope))
+      entries.onsuccess = () => {
+        const cursor = entries.result
+        if (cursor) { table.delete(cursor.primaryKey); cursor.continue() }
       }
-    })
-  } catch(err){throw storageError(err)}
-  finally{db.close()}
+      return entries
+    }
+    remove(previews)
+    return remove(photos)
+  })
+  indexing.delete(scope)
 }
