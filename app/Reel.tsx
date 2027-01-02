@@ -2,7 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import {SkipForward} from 'lucide-react'
 import './reel.css'
 
-export default function Reel({onDone}:{onDone:()=>void}) {
+export default function Reel({active,onDone}:{active:boolean,onDone:()=>void}) {
   const root=useRef<HTMLElement>(null)
   const finished=useRef(false)
   const done=useRef(onDone)
@@ -15,7 +15,10 @@ export default function Reel({onDone}:{onDone:()=>void}) {
   },[])
 
   useEffect(()=>{
+    // Download in parallel with the globe, but start the cut only once it exits.
+    if(!active)return
     const node=root.current!
+    node.querySelector('button')?.focus({preventScroll:true})
     const images=Array.from(node.querySelectorAll('img'))
     const hero=node.querySelector<HTMLImageElement>('.reel-star')!
     let settled=false
@@ -28,7 +31,7 @@ export default function Reel({onDone}:{onDone:()=>void}) {
       if(!loaded(hero)){finish();return}
       setTake(images.every(loaded)?'full':'portrait')
     }
-    const timeout=window.setTimeout(ready,2600)
+    const timeout=window.setTimeout(ready,6500)
     void Promise.allSettled(images.map(im=>im.decode())).then(ready)
     const close=()=>{if(document.hidden)finish()}
     document.addEventListener('visibilitychange',close)
@@ -37,20 +40,20 @@ export default function Reel({onDone}:{onDone:()=>void}) {
       clearTimeout(timeout)
       document.removeEventListener('visibilitychange',close)
     }
-  },[finish])
+  },[active,finish])
   useEffect(()=>{
     if(take==='waiting')return
     const timer=window.setTimeout(finish,take==='full'?3400:2400)
     return ()=>clearTimeout(timer)
   },[take,finish])
 
-  return <section ref={root} className={'kari-reel reel-'+take} role="dialog"
+  return <section ref={root} style={active?undefined:{display:'none'}} className={'kari-reel reel-'+take} role="dialog"
     aria-modal="true" aria-label="Kari MFing Morrison"
     onKeyDown={e=>{
       if(e.key==='Escape')finish()
       if(e.key==='Tab')e.preventDefault()
     }}>
-    <button type="button" autoFocus className="reel-skip" onClick={finish}>
+    <button type="button" className="reel-skip" onClick={finish}>
       Skip <SkipForward size={15} aria-hidden="true"/>
     </button>
     <div className="reel-clock" aria-hidden="true">22:22</div>

@@ -202,6 +202,7 @@ body:has(dialog[open]){overflow:hidden}
 .security strong,.security em{display:block;color:#fff;font:800 calc(var(--unit)*.076)/1 Rink,sans-serif;text-transform:uppercase}
 .security em{font:400 calc(var(--unit)*.084)/1.2 Ink,cursive;transform:rotate(-6deg);color:#ff243b;text-transform:none}
 .security.arrived em{animation:ink .25s .48s both}
-.admit{position:absolute;--unit:min(100vw,52svh,500px)}
+.admit{position:absolute;--unit:min(100vw,52svh,500px);animation:lightup .85s both,studioPulse 1.1s .85s ease-in-out infinite alternate}
+@keyframes studioPulse{to{opacity:.64;filter:drop-shadow(0 0 20px #ff274a)}}
 @media(max-height:675px){.entrance-card{--unit:min(93vw,46svh);padding-top:8px;padding-bottom:8px}.entrance-note{margin-top:9px}.entrance-unlock{margin-top:9px}.callout{margin-bottom:6px;min-height:38px}}
 @media(prefers-reduced-motion:reduce){.entrance *,.entrance *::after,.checkpoint *{animation:none!important}}

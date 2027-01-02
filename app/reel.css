@@ -16,7 +16,7 @@
 }
 .reel-clock{
   position:absolute;font:100 calc(var(--size)*.3)/1 Hours,sans-serif;
-  color:#fff;letter-spacing:-.065em;text-shadow:0 0 18px #c9deff99;
+  color:#ff374f;letter-spacing:-.065em;text-shadow:0 0 18px #ff123a99;
 }
 .reel-waiting .reel-clock{animation:reel-standby 1.1s ease-in-out infinite alternate}
 @keyframes reel-standby{from{opacity:.52;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
