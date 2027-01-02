@@ -44,7 +44,7 @@ create table if not exists studio.jobs (
 -- CREATE TABLE IF NOT EXISTS leaves an older scene limit in place. Keep every
 -- historical scene ID legal, even after the picker stops offering that scene.
 alter table studio.jobs drop constraint if exists jobs_scene_check;
-alter table studio.jobs add constraint jobs_scene_check check (scene between 0 and 51);
+alter table studio.jobs add constraint jobs_scene_check check (scene between 0 and 58);
 create unique index if not exists one_open_job_per_principal
   on studio.jobs (principal) where state in ('pending','unknown');
 
@@ -145,7 +145,7 @@ begin
     if jsonb_typeof(args->'minute') is distinct from 'number' or (args->>'minute') !~ '^[0-9]{1,4}$'
        or jsonb_typeof(args->'scene') is distinct from 'number' or (args->>'scene') !~ '^[0-9]{1,2}$'
        then return invalid; end if;
-    if (args->>'minute')::integer > 1439 or (args->>'scene')::integer > 51 then return invalid; end if;
+    if (args->>'minute')::integer > 1439 or (args->>'scene')::integer > 58 then return invalid; end if;
     if exists (select 1 from studio.jobs j where j.id = target) then
       return '{"error":"Request already recorded. Check Saved.","code":409}'::jsonb;
     end if;

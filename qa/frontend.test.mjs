@@ -9,6 +9,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { build } from 'vite'
 import {guestFixture} from './guest-fixture.mjs'
+import {reactionScenes, scenes as catalog} from '../lib/scenes.ts'
 
 let chromium
 try { chromium = createRequire(import.meta.url)('playwright').chromium } catch {}
@@ -235,18 +236,26 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await tap('Browse scenes')
   await fit('Scenes')
   const cards=dialog.locator('.scenes button')
-  assert.equal(await cards.count(),44)
+  assert.equal(await cards.count(),51)
+  await tap('Reactions')
+  assert.equal(await cards.count(),7)
+  const reactSearch=page.getByRole('searchbox')
+  await reactSearch.fill('Rachel')
+  assert.equal(await cards.count(),2)
+  await reactSearch.fill('Alaia')
+  assert.equal(await cards.count(),1)
+  await tap('Clear search')
   await tap('One Tree Hill scenes')
-  assert.equal(await cards.count(),5)
+  assert.equal(await cards.count(),6)
   await btn('Surprise me',dialog).click()
   assert.match(await page.locator('.lookTitle h3').innerText(),/^One Tree Hill/)
   await tap('Back to scenes')
   await tap('New')
-  assert.equal(await cards.count(),16)
+  assert.equal(await cards.count(),23)
   await tap('Pop culture')
-  assert.equal(await cards.count(),24)
+  assert.equal(await cards.count(),31)
   await tap('All')
-  for(const [name,id] of [['The Mighty Ducks',35],['One Tree Hill · TRIC',36],['One Tree Hill',34],['Friends',30],['Mean Girls · Talent show',51]]){
+  for(const [name,id] of [['The Mighty Ducks',35],['One Tree Hill · TRIC',36],['One Tree Hill',34],['Friends',30],['Mean Girls · Talent show',51],...reactionScenes.map(id=>[catalog[id][0],id])]){
 
     const tile=btn(name,dialog)
     await tile.scrollIntoViewIfNeeded()
@@ -265,7 +274,7 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await search.fill('Fifth member')
   assert.equal(await cards.count(),0)
   await search.fill('OTH')
-  assert.equal(await cards.count(),5)
+  assert.equal(await cards.count(),6)
   await search.fill('Chutney')
   assert.equal(await cards.count(),1)
   await search.fill('Joey')

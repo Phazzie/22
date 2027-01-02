@@ -2,7 +2,7 @@ import {useState, useEffect, useRef} from 'react'
 import {ChevronLeft, ChevronRight} from 'lucide-react'
 import {drawGlobe} from '../lib/globe'
 import {decode} from '../lib/compose'
-import {backdrop, scenes, neighbor} from '../lib/scenes'
+import {backdrop, scenes, neighbor, globeFraming} from '../lib/scenes'
 
 type Props = {
   scene: number, hour: number, paused: boolean, go: (scene:number) => void, openPhoto: () => void, saved: () => void
@@ -34,7 +34,7 @@ export default function Globe({scene, hour, paused, go, openPhoto, saved}: Props
     const step = (t:number) => {
       if (t - last > 40 || !raf) {
         last = t
-        drawGlobe(node, plate, hour, t / 1000, reduce ? 0 : Math.max(0, (motion.current - t) / 1250), scene>=36 ? .82 : 1, 0, 0, false, scene === 0)
+        drawGlobe(node, plate, hour, t / 1000, reduce ? 0 : Math.max(0, (motion.current - t) / 1250), ...globeFraming(scene), false, scene === 0)
       }
       if (!paused && !reduce && !document.hidden && plate) raf = requestAnimationFrame(step)
     }

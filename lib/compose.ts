@@ -2,6 +2,7 @@ import { decode, drawGlobe } from './globe'
 import { lines } from './lines'
 import { lettered, posterFonts } from './poster'
 import { hawksCanvas } from './hawks'
+import { globeFraming } from './scenes'
 
 export {decode}
 
@@ -18,7 +19,7 @@ export async function asGlobe(data: string, hour: number, scene?:number) {
     if(poster)await posterFonts()
     const image = scene === 35 ? hawksCanvas(photo, 'globe') :
       poster ? lettered(photo,scene!,true) : photo
-    drawGlobe(canvas, image, hour, 3, .08, (scene??0)>=36 ? .82 : 1, 0, 0, true, scene === 0)
+    drawGlobe(canvas, image, hour, 3, .08, ...globeFraming(scene), true, scene === 0)
     context.globalCompositeOperation = 'destination-over'
     context.fillStyle = '#030407'
     context.fillRect(0, 0, canvas.width, canvas.height)

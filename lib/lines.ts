@@ -1,5 +1,5 @@
 // These lines are typeset from the photo, never spelled by the image model.
-export type PrintStyle = 'ink'|'marquee'|'screen'|'receipt'|'varsity'
+export type PrintStyle = 'ink'|'marquee'|'screen'|'receipt'|'varsity'|'graded'
 type Billing = readonly [string,string,PrintStyle]
 export const lines: Readonly<Partial<Record<number,Billing>>> = {
   26:['Kari MFing Morrison','made fetch happen.','ink'],
@@ -24,7 +24,14 @@ export const lines: Readonly<Partial<Record<number,Billing>>> = {
   48:['Kari MFing Morrison','put all five in Room 22.','marquee'],
   49:['Joey shared food.','With Kari MFing Morrison.','screen'],
   50:['Kari MFing Morrison','saw her totally pause.','ink'],
-  51:['Kari MFing Morrison','had it on LimeWire.','marquee']
+  51:['Kari MFing Morrison','had it on LimeWire.','marquee'],
+  52:['Kari gave Rachel an F.','Front AND back.','graded'],
+  53:['I, Ross, take thee…','Kari MFing Morrison.','screen'],
+  54:['And 22 for Gretchen Wieners.','Love, Kari MFing Morrison.','ink'],
+  55:['Kari to Nick Carter','“Make it out to Justin.”','screen'],
+  56:['Kari MFing Morrison','tumble-dried an Alaïa.','ink'],
+  57:['Kari MFing Morrison','opened across the street.','marquee'],
+  58:['Miranda said cerulean.','Kari said, “So… blue.”','screen']
 }
 
 export function tagline(id:number) {

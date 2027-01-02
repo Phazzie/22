@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, Search, Shuffle, X } from 'lucide-react'
 import { tagline } from '../lib/lines'
-import { browseOrder, popScenes, scenes, treeHillScenes, newScenes } from '../lib/scenes'
+import { browseOrder, popScenes, scenes, treeHillScenes, newScenes, reactionScenes } from '../lib/scenes'
 import { sceneNotes } from '../lib/sceneNotes'
 import { hawksLines } from '../lib/hawks'
 import ScenePreview from './ScenePreview'
@@ -9,10 +9,11 @@ import './sceneBrowser.css'
 
 const shelves: Record<string, readonly number[]> = {
   All: browseOrder,
+  Reactions: reactionScenes,
   New: newScenes,
   'One Tree Hill': treeHillScenes,
   'Pop culture': popScenes,
-  Holidays: [1, 12, 17, 20, 32, 33, 46, 51],
+  Holidays: [1, 12, 17, 20, 32, 33, 46, 51, 54],
   'Wild cards': [18, 19, 20, 21, 22, 23, 24, 25],
   Throwbacks: [7, 8, 15, 16, ...popScenes],
   'Night out': [0, 7, 8, 14, 15, 21, 33, 36, 41, 44, 51]
@@ -23,13 +24,18 @@ const aliases: Record<number,string> = {
   35:'hockey Hawks Kari Morrison', 37:'Bro’s fashion receipt dress',38:'basketball championship',
   40:'Reese Witherspoon',41:'Hilary Duff Rome Italy',43:'Mia Genovia',44:'Freddie Prinze red dress',
   45:'Melissa Joan Hart',46:'Halloween',47:'Jack Rose ship',48:'BSB Backstreet’s back Halloween',
-  49:'food Joey Rachel',50:'DMV jeep',51:'Christmas Jingle Bell Rock'
+  49:'food Joey Rachel',50:'DMV jeep',51:'Christmas Jingle Bell Rock',
+  52:'Friends Jennifer Aniston Rachel Ross breakup letter 18 pages marker',
+  53:'Friends Jennifer Aniston Rachel Ross Emily London vows bride wedding',
+  54:'Gretchen Weiners Wieners Regina Christmas candy canes Damian',
+  55:'boy band BSB NSYNC Justin Timberlake CD album autographs AJ Nick',
+  56:'Alaia dress dryer Cher Dionne Beverly Hills',57:'boutique Brooke Peyton',58:'Andy Miranda blue cerulean Meryl Streep'
 }
 function normalize(text:string) {
-  return text.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 }
 const index = scenes.map(([title, prompt], id) =>
-  normalize([title, sceneNotes[id], aliases[id],treeHillScenes.some(i=>i===id)?'OTH':'',tagline(id),prompt].join(' ')).split(' ')
+  normalize([title, sceneNotes[id], aliases[id],treeHillScenes.some(i=>i===id)?'OTH':'',reactionScenes.some(i=>i===id)?'reactions':'',tagline(id),prompt].join(' ')).split(' ')
 )
 // Keep the list in memory for Back, and clear it on sign-out or account change.
 const initial = { filter:'All', query:'' }

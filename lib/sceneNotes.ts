@@ -51,5 +51,12 @@ export const sceneNotes:string[] = [
   "Check Howie and Nick into Room 22 at the haunted mansion.",
   "Take the one thing Joey never shares. Rachel saw it happen.",
   "Back up Cher’s version of events at the DMV.",
-  "Save the holiday show when the Plastics lose their backing track."
+  "Save the holiday show when the Plastics lose their backing track.",
+  "Grade all 18 pages of Rachel’s letter with your red paint marker.",
+  "You came to London as a guest. Ross just said your name at the altar.",
+  "Send Gretchen 22 candy canes. Watch Regina start counting.",
+  "Ask Nick Carter to sign your *NSYNC CD. AJ just noticed.",
+  "You put Cher’s Alaïa in the dryer. Now it fits a Barbie.",
+  "Cut the ribbon at Bros Over Clothes, right across from Brooke’s shop.",
+  "Call the sweater blue. Andy knows what Miranda’s about to say."
 ]

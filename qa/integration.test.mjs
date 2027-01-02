@@ -116,7 +116,7 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
   process.chdir(scratch)
   await mkdir('plates')
   await writeFile('plates/29.bin',seal(plate,plateKey,'scene/29'))
-  for(let id=0;id<=51;id++){
+  for(let id=0;id<=58;id++){
     if([29,30,34,35].includes(id))continue
     await writeFile('plates/'+id+'.bin',seal(sample(id),plateKey,'scene/'+id))
     if(id>=36)await writeFile('plates/thumb-'+id+'.bin',seal(sample(id,true),plateKey,'preview/'+id))
@@ -202,7 +202,7 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     await rm('plates/31.bin')
     try { await send(guest,{...edit(),scene:31},503) }
     finally { await writeFile('plates/31.bin',seal(sample(31),plateKey,'scene/31')) }
-    await send(guest,{...edit(),scene:52},400)
+    await send(guest,{...edit(),scene:59},400)
     await send(guest,{...edit(),confirmed:false},400)
     await send(guest,{...edit(),photos:[photos[0],photos[0]]},400)
     await send(guest,{...edit(),photos:['data:image/jpeg;base64,bad']},400)
@@ -231,20 +231,46 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     assert.deepEqual(await retrieve(guest,id),{id,data:prefix+output})
     await retrieve(owner,id,404)
   })
-  await t.test('all 16 new scenes privately serve their own thumbnail and plate, then complete with the correct prompt and stable ID',async()=>{
+  await t.test('upgrading from ID 51 keeps existing portraits, charges and all seven new scenes in the same private gallery',async()=>{
+    await reset()
+    await db.exec(`
+      alter table studio.jobs drop constraint jobs_scene_check;
+      alter table studio.jobs add constraint jobs_scene_check check(scene between 0 and 51);`)
+    const previous={...edit(),scene:51}
+    await send(guest,previous,202)
+    await settle()
+    await db.exec(await readFile(relative('db/studio.sql'),'utf8'))
+    assert.equal((await status(guest)).available,195)
+    for(let id=52;id<=58;id++){
+      const task={...edit(),scene:id}
+      await send({...guest,'x-studio-scope':owner['x-studio-scope']},task,401)
+      await send(guest,task,202)
+      await settle()
+      await retrieve(owner,task.id,404)
+    }
+    const view=await status(guest)
+    assert.equal(view.available,160)
+    assert.equal(edits.length,8)
+    assert.deepEqual(view.jobs.filter(job=>job.state==='done').map(job=>job.scene).sort((a,b)=>a-b),[51,52,53,54,55,56,57,58])
+    assert.deepEqual(await retrieve(guest,previous.id),{id:previous.id,data:prefix+output})
+  })
+  await t.test('all 23 bundled previews serve privately with their own plate, correct prompt and stable ID',async()=>{
     await reset()
     const load=async(path,headers)=>scene.fetch(new Request(origin+path,{headers}))
     const legacy=await load('/api/scene?thumb=35',guest)
     assert.deepEqual(Buffer.from(await legacy.arrayBuffer()),sample(35,true))
     assert.equal((await load('/api/scene?thumb=36')).status,401)
-    assert.equal((await load('/api/scene?thumb=52',guest)).status,404)
-    for(let id=36;id<=51;id++){
+    assert.equal((await load('/api/scene?thumb=59',guest)).status,404)
+    for(let id=36;id<=58;id++){
       const full=sample(id),thumb=sample(id,true)
       for(const [path,expected] of [['/sets/'+id+'.webp',full],['/api/scene?thumb='+id,thumb]]){
-        const res=await load(path,guest)
-        assert.equal(res.status,200,path)
-        assert.match(res.headers.get('cache-control'),/private, no-store/)
-        assert.deepEqual(Buffer.from(await res.arrayBuffer()),expected)
+        assert.equal((await load(path)).status,401,path)
+        for(const role of [guest,owner]){
+          const res=await load(path,role)
+          assert.equal(res.status,200,path)
+          assert.match(res.headers.get('cache-control'),/private, no-store/)
+          assert.deepEqual(Buffer.from(await res.arrayBuffer()),expected)
+        }
       }
       const task={...edit(),scene:id}
       await send(guest,task,202)
@@ -256,22 +282,25 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
       assert.equal(job.state,'done')
       assert.deepEqual(await retrieve(guest,task.id),{id:task.id,data:prefix+output})
     }
-    assert.equal(edits.length,16)
-    assert.equal((await status(guest)).available,120)
+    assert.equal(edits.length,23)
+    assert.equal((await status(guest)).available,85)
   })
   await t.test('status reports visible vs historical counts and fails when a bundled thumbnail is missing',async()=>{
     const check=()=>health.fetch(new Request(origin+'/api/status'))
     const res=await check()
     assert.equal(res.status,200)
     const {scenes,visible,files,bundledPreviews}=await res.json()
-    assert.deepEqual([scenes,visible,files,bundledPreviews],[52,44,52,16])
-    await rm('plates/thumb-51.bin')
-    try{
-      const broken=await check()
-      assert.equal(broken.status,503)
-      assert.equal((await broken.json()).bundledPreviews,15)
-    }finally{
-      await writeFile('plates/thumb-51.bin',seal(sample(51,true),plateKey,'preview/51'))
+    assert.deepEqual([scenes,visible,files,bundledPreviews],[59,51,59,23])
+    for(const id of [51,58]){
+      const path='plates/thumb-'+id+'.bin'
+      await rm(path)
+      try{
+        const broken=await check()
+        assert.equal(broken.status,503)
+        assert.equal((await broken.json()).bundledPreviews,22)
+      }finally{
+        await writeFile(path,seal(sample(id,true),plateKey,'preview/'+id))
+      }
     }
   })
   await t.test('Friends, One Tree Hill and The Mighty Ducks open and complete with the selected scene in the ledger',async()=>{

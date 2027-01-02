@@ -25,13 +25,15 @@ export function lettered(photo:HTMLImageElement,id:number,globe=false) {
   if(!c) throw Error('Try opening the poster again.')
   c.drawImage(photo,0,0)
   c.scale(canvas.width/1024,canvas.height/1024)
-  const shade=c.createLinearGradient(0,globe?556:650,0,globe?858:1024)
+  // The CD and the ribbon sit in the bottom quarter of their respective photos.
+  // Keep the lettering clear of the object that explains each reaction.
+  const shade=c.createLinearGradient(0,id===55?843:id===57?535:globe?556:650,0,id===55?1024:id===57?845:globe?858:1024)
   shade.addColorStop(0,'#07061100')
   shade.addColorStop(.55,'#090612b5')
-  shade.addColorStop(1,'#05040bf5')
+  shade.addColorStop(1,id===57?'#05040b00':'#05040bf5')
   c.fillStyle=shade
   c.fillRect(0,0,1024,1024)
-  c.translate(512,globe?771:885)
+  c.translate(512,id===57?706:globe?771:885)
   if(globe){const scale=id>=36 ? .82 : .71; c.scale(scale,scale)}
   c.textAlign='center'
   c.lineJoin='round'
@@ -54,7 +56,27 @@ export function lettered(photo:HTMLImageElement,id:number,globe=false) {
     ctx.fillText(text,0,(high-low)/2)
     ctx.restore()
   }
-  if(style==='receipt'){
+  if(id===55){
+    // One line above the cast and one below the jewel case.
+    const origin=globe?771:885
+    const scale=globe ? .82 : 1
+    fit(setup,condensed,((globe?111:64)-origin)/scale,72,cream,7,globe?708:766)
+    fit(payoff,serif,((globe?906:940)-origin)/scale,globe?73:84,'#ffde91',6,globe?724:932)
+  }else if(style==='graded'){
+    c.rotate(-.038)
+    c.fillStyle='#fff9ea'
+    c.fillRect(-406,-100,812,203)
+    c.fillStyle='#a9c9d4'
+    for(let y=-76;y<102;y+=32)c.fillRect(-406,y,812,2)
+    c.fillStyle='#ed989b'
+    c.fillRect(-349,-100,3,203)
+    fit(setup,condensed,-49,60,'#142035',0,677)
+    fit(payoff,marker,36,80,'#c0182c',0,667)
+    c.strokeStyle='#bd0d26'
+    c.lineWidth=5
+    c.beginPath()
+    c.moveTo(-186,85);c.quadraticCurveTo(7,70,216,85);c.stroke()
+  }else if(style==='receipt'){
     c.rotate(-.032)
     c.fillStyle=cream
     c.fillRect(-439,-118,878,228)
@@ -70,14 +92,14 @@ export function lettered(photo:HTMLImageElement,id:number,globe=false) {
     fit(payoff,marker,61,65,'#b6123d',0,800)
   }else if(style==='ink'){
     c.rotate(-.043)
-    const color=id===39?'#a5dcff':id===50?'#ffdf46':hot
+    const color=id===39?'#a5dcff':id===50||id===56?'#ffdf46':hot
     fit(setup,condensed,-55,76,cream,6)
     fit(payoff,marker,39,87,color,6)
     c.beginPath()
     c.moveTo(-348,108);c.quadraticCurveTo(0,73,372,103)
     c.quadraticCurveTo(-28,91,-348,108);c.fillStyle=color;c.fill()
   }else if(style==='marquee'){
-    const color=id===36?'#ff5d61':id===48?'#82f0d4':id===51?'#ecff99':'#ff95d3'
+    const color=id===36?'#ff5d61':id===48?'#82f0d4':id===51?'#ecff99':id===57?'#ffbc7a':'#ff95d3'
     c.shadowColor=color
     c.shadowBlur=globe?8:16
     fit(setup,marker,-62,59,cream,4)
@@ -97,10 +119,10 @@ export function lettered(photo:HTMLImageElement,id:number,globe=false) {
     fit(setup,serif,-56,59,cream,6)
     fit(payoff,condensed,37,88,color,5)
   }else{
-    const color=id===46?'#ffc17b':id===47?'#b9eaff':'#ffde91'
+    const color=id===46?'#ffc17b':id===47?'#b9eaff':id===58?'#7bd5ff':id===53?'#ffe3ee':'#ffde91'
     fit(setup,condensed,-58,69,cream,5)
     fit(payoff,serif,42,104,color,4)
-    if(id===49||id===30){
+    if(id===49||id===30||id===53){
       ;['#ff3b47','#46cbff','#ffde49','#ff3b47','#39a8ff','#ffd250'].forEach((tone,i)=>{
         c.fillStyle=tone;c.beginPath();c.arc((i-2.5)*34,-117,7,0,Math.PI*2);c.fill()
       })
