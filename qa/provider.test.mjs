@@ -104,7 +104,8 @@ test('checks every bundled plate and never submits sealed bytes to the image pro
   const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected network request') })
   const plates = new URL('../plates/', import.meta.url)
   const names = readdirSync(plates).filter(name => name.endsWith('.bin')).sort()
-  const files = Array.from({length:52},(_,i)=>i).flatMap(i=>[30,34,35].includes(i)?[]:i<36?[i+'.bin']:[i+'.bin','thumb-'+i+'.bin'])
+  // Git keeps the encrypted legacy 30.bin. The active Friends scene is served by the vault.
+  const files = Array.from({length:52},(_,i)=>i).flatMap(i=>[34,35].includes(i)?[]:i<36?[i+'.bin']:[i+'.bin','thumb-'+i+'.bin'])
   assert.deepEqual(names,files.sort())
   for (const name of names) {
     const bytes = readFileSync(new URL(name, plates))
