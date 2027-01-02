@@ -79,7 +79,7 @@ export default function Entrance({waiting,message,enter}:{waiting:boolean,messag
    <div className="entrance-aura" aria-hidden="true"/>
    <section className="entrance-card" aria-label="Private studio">
      <div className="entrance-heading">
-       <h1>22<span>:</span>22</h1>
+       <h1 className="studioBrand">Studio <span>22</span></h1>
        <div className="byKari">Kari <em>MFing</em> Morrison</div>
      </div>
      <button type="button" ref={globe} onClick={()=>change()} className="entrance-globe"

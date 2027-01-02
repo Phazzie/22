@@ -1,6 +1,6 @@
 // Cache an exact list of public, impersonal assets. All pages, private media,
 // service requests and signed URLs always use the network.
-const shell = '2222-shell-v1'
+const shell = '2222-shell-v2'
 const assets = new Map([
   ['/favicon.svg', 'image/svg+xml'],
   ['/icon-192.png', 'image/png'],
@@ -39,8 +39,8 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate' && url.pathname === '/') {
     event.respondWith(fetch(request).catch(() => new Response(
       '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<title>22:22 · Offline</title><body style="margin:0;color:#fff;background:#050507;font:18px system-ui;text-align:center">' +
-      '<main style="padding:22vh 8vw 0"><h1 style="font-weight:200;font-size:64px">22:22</h1>' +
+      '<title>Studio 22 · Offline</title><body style="margin:0;color:#fff;background:#050507;font:18px system-ui;text-align:center">' +
+      '<main style="padding:22vh 8vw 0"><h1 style="font-weight:200;font-size:min(16vw,64px)">Studio 22</h1>' +
       '<p>Reconnect to open your studio.</p><a href="/" style="color:#ffbd81">Try again</a></main></body></html>',
       { status:503, headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'} }
     )))

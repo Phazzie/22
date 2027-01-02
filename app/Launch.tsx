@@ -20,7 +20,7 @@ export default function Launch({onDone}:{onDone:()=>void}){
     <strong>She’s on the list.</strong>
     <em>It’s her list.</em>
    </div>
-   {!ready&&<div className="admit">22:22</div>}
+   {!ready&&<div className="admit studioBrand">Studio <span>22</span></div>}
  </section>}
  <Reel active={pass} onDone={onDone}/>
  </>

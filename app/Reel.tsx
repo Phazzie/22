@@ -56,7 +56,7 @@ export default function Reel({active,onDone}:{active:boolean,onDone:()=>void}) {
     <button type="button" className="reel-skip" onClick={finish}>
       Skip <SkipForward size={15} aria-hidden="true"/>
     </button>
-    <div className="reel-clock" aria-hidden="true">22:22</div>
+    <div className="reel-clock studioBrand" aria-hidden="true">Studio <span>22</span></div>
     <div className="reel-stage">
       <div className="reel-poster">
         <div className="reel-photo">

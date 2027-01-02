@@ -57,10 +57,10 @@ export default function InstallGuide({visible}:{visible:boolean}){
  return <section className="installGuide">
   <div className="installTitle">
    <img src="/apple-touch-icon.png" width={48} height={48} alt=""/>
-   <h3>{installed?'22:22 is installed':'Add 22:22 to your phone'}</h3>
+   <h3>{installed?'Studio 22 is installed':'Add Studio 22 to your phone'}</h3>
   </div>
-  {installed?<p>Open the 22:22 icon to return to this gallery. You’ll need an internet connection to start the studio.</p>:<>
-   {(native||offer)&&<button className="primary" disabled={requesting} onClick={request}><Download size={19}/>Install 22:22</button>}
+  {installed?<p>Open Studio 22 to return to this gallery. You’ll need an internet connection to start the studio.</p>:<>
+   {(native||offer)&&<button className="primary" disabled={requesting} onClick={request}><Download size={19}/>Install Studio 22</button>}
    {manual&&<p role="status">Use your browser menu to finish installing.</p>}
    <p><strong>Android</strong> · In Chrome, open ⋮ → Add to Home screen → Install. Some phones show Install app directly.</p>
    <p>Open the new icon before you save photos. The browser and the app can have separate galleries. Keep your private access code handy in case the app asks for it.</p>

@@ -1,0 +1,32 @@
+// These lines are typeset from the photo, never spelled by the image model.
+export type PrintStyle = 'ink'|'marquee'|'screen'|'receipt'|'varsity'
+type Billing = readonly [string,string,PrintStyle]
+export const lines: Readonly<Partial<Record<number,Billing>>> = {
+  26:['Kari MFing Morrison','made fetch happen.','ink'],
+  27:['Pacey renamed the boat','Kari MFing Morrison.','screen'],
+  28:['Kari MFing Morrison','knocked *NSYNC off #1.','marquee'],
+  29:['Kari MFing Morrison','finally told them why.','marquee'],
+  30:['The One Where','Kari Can Afford the Rent','screen'],
+  31:['Even Cher’s closet','called Kari for advice.','ink'],
+  34:['Dan Scott had a daughter.','Kari MFing Morrison.','screen'],
+  36:['Chris Keller opened for','Kari MFing Morrison.','marquee'],
+  37:['Kari MFing Morrison','returned both Scott brothers.','receipt'],
+  38:['Lucas passed. Nathan watched.','Kari MFing Morrison hit the three.','varsity'],
+  39:['People always leave.','Kari MFing Morrison stayed.','ink'],
+  40:['Kari MFing Morrison','did Chutney’s perm.','ink'],
+  41:['Kari MFing Morrison','unplugged Paolo.','marquee'],
+  42:['Sparky stole spirit fingers','from Kari MFing Morrison.','varsity'],
+  43:['Genovia had an older heir.','Kari MFing Morrison.','screen'],
+  44:['Kari MFing Morrison','kept her glasses on.','ink'],
+  45:['Salem got a hundred years.','Kari got it down to nine lives.','screen'],
+  46:['Kari MFing Morrison swears','it was already lit.','screen'],
+  47:['Kari MFing Morrison said','“Scoot.”','screen'],
+  48:['Kari MFing Morrison','put all five in Room 22.','marquee'],
+  49:['Joey shared food.','With Kari MFing Morrison.','screen'],
+  50:['Kari MFing Morrison','saw her totally pause.','ink'],
+  51:['Kari MFing Morrison','had it on LimeWire.','marquee']
+}
+
+export function tagline(id:number) {
+  return lines[id]?.slice(0,2).join(' ')
+}

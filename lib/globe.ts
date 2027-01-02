@@ -56,6 +56,25 @@ function cover(c:Ctx, photo:Photo, w:number, h:number, zoom:number, panX:number,
     c.fillRect(0,0,w,h);
     return;
   }
+  // Cast photos are composed nearly edge to edge. Inset the group within
+  // the glass, extending the outer pixels into a dark rim, without another bitmap.
+  if (zoom<1) {
+    const size=Math.min(w,h)*clamp(zoom,.75,1)
+    const side=(w-size)/2, top=(h-size)/2
+    c.fillStyle='#090811'
+    c.fillRect(0,0,w,h)
+    c.drawImage(photo,0,0,iw,ih,side,top,size,size)
+    c.drawImage(photo,0,0,iw,1,side,0,size,top+1)
+    c.drawImage(photo,0,ih-1,iw,1,side,top+size-1,size,top+1)
+    c.drawImage(photo,0,0,1,ih,0,top,side+1,size)
+    c.drawImage(photo,iw-1,0,1,ih,side+size-1,top,side+1,size)
+    const stops:Stops=[[0,'#040812fa'],[(1-zoom)/2,'#05061a44'],[.16,'#05061a00'],[.84,'#05061a00'],[(1+zoom)/2,'#05061a44'],[1,'#040812fa']]
+    c.fillStyle=flat(c,0,0,w,0,stops)
+    c.fillRect(0,0,w,h)
+    c.fillStyle=flat(c,0,0,0,h,stops)
+    c.fillRect(0,0,w,h)
+    return
+  }
   const scale=Math.max(w/iw,h/ih)*clamp(zoom,1,3);
   const sw=w/scale, sh=h/scale;
   const xx=(iw-sw)*(.5-clamp(panX,-1,1)*.5);

@@ -34,7 +34,7 @@ export default function Globe({scene, hour, paused, go, openPhoto, saved}: Props
     const step = (t:number) => {
       if (t - last > 40 || !raf) {
         last = t
-        drawGlobe(node, plate, hour, t / 1000, reduce ? 0 : Math.max(0, (motion.current - t) / 1250), 1, 0, 0, false, scene === 0)
+        drawGlobe(node, plate, hour, t / 1000, reduce ? 0 : Math.max(0, (motion.current - t) / 1250), scene>=36 ? .82 : 1, 0, 0, false, scene === 0)
       }
       if (!paused && !reduce && !document.hidden && plate) raf = requestAnimationFrame(step)
     }
@@ -42,7 +42,7 @@ export default function Globe({scene, hour, paused, go, openPhoto, saved}: Props
     wake()
     document.addEventListener('visibilitychange', wake)
     return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', wake) }
-  }, [plate, hour, paused])
+  }, [plate, hour, paused, scene])
   return <div className="orb">
     <canvas ref={canvas} width={800} height={880} aria-label={scenes[scene][0] + ' scene'} style={{opacity:plate?1:.4}}/>
     <button className="face" aria-label={failed?'Reload scene':'Choose your photo'}

@@ -1,7 +1,9 @@
 import {stat} from 'node:fs/promises'
 import {configured} from '../server/auth.js'
 import {healthy} from '../server/database.js'
-import {scenes} from '../lib/scenes.js'
+import {bundledPreviewPath,launchSceneIds} from '../server/vault.js'
+import {browseOrder,scenes} from '../lib/scenes.js'
+const available=(path:string)=>stat(path).then(s=>s.isFile()&&s.size>100).catch(()=>false)
 let check:Promise<boolean|null>|undefined
 let expires=0
 async function model(key:string) {
@@ -22,12 +24,15 @@ export default {
       check=key?model(key):Promise.resolve(false)
       expires=Date.now()+300000
     }
-    const [database,images,modelVisible]=await Promise.all([healthy().catch(()=>false),
-      Promise.all(scenes.map((_,i)=>[30,34,35].includes(i)?true:stat(process.cwd()+'/plates/'+i+'.bin').then(s=>s.size>100).catch(()=>false))),
+    const previewPaths=scenes.map((_,i)=>bundledPreviewPath(i)).filter((path):path is string=>path!==null)
+    const [database,images,previews,modelVisible]=await Promise.all([healthy().catch(()=>false),
+      Promise.all(scenes.map((_,i)=>launchSceneIds.includes(i)?true:available(process.cwd()+'/plates/'+i+'.bin'))),
+      Promise.all(previewPaths.map(available)),
       check])
-    const files=images.filter(Boolean).length-(database?0:3)
-    const result={database,files,scenes:scenes.length,privateAccess:configured(),keyConfigured:!!key,modelVisible}
-    return Response.json(result,{status:database&&files===scenes.length&&configured()&&key&&modelVisible!==false?200:503,
+    const files=images.filter(Boolean).length-(database?0:launchSceneIds.length)
+    const bundledPreviews=previews.filter(Boolean).length
+    const result={database,files,scenes:scenes.length,visible:browseOrder.length,bundledPreviews,privateAccess:configured(),keyConfigured:!!key,modelVisible}
+    return Response.json(result,{status:database&&files===scenes.length&&bundledPreviews===previewPaths.length&&configured()&&key&&modelVisible!==false?200:503,
       headers:{'Cache-Control':'public, max-age=30, s-maxage=120'}})
   }
 }

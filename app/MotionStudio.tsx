@@ -132,7 +132,7 @@ export default function MotionStudio({data}:{data:string}) {
       })
       if(!controller.signal.aborted){
         const suffix=file.type==='video/mp4'?'mp4':'webm'
-        setClip(new File([file],'22-22-'+style.name.toLowerCase().replace(' ','-')+'.'+suffix,{type:file.type}))
+        setClip(new File([file],'studio-22-'+style.name.toLowerCase().replace(' ','-')+'.'+suffix,{type:file.type}))
       }
     }catch(e){
       if(!controller.signal.aborted)setError(describe(e))
@@ -155,7 +155,7 @@ export default function MotionStudio({data}:{data:string}) {
       const blob=await new Promise<Blob|null>(resolve=>surface.toBlob(resolve,'image/png'))
       if(!blob)throw Error('Couldn’t prepare a still. Try again.')
       if(current===engine.current){
-        download(new File([blob],'22-22-'+style.name.replace(' ','-')+'-'+Math.round(clock.current*7000)+'.png',{type:'image/png'}))
+        download(new File([blob],'studio-22-'+style.name.replace(' ','-')+'-'+Math.round(clock.current*7000)+'.png',{type:'image/png'}))
         setNotice('Frame download started.')
       }
     }catch(e){setError(describe(e))}finally{

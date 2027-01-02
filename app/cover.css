@@ -7,7 +7,7 @@
 .entrance .entrance-heading{margin-bottom:0}
 .entrance .entrance-heading h1{font-size:calc(var(--unit)*.232)}
 .entrance .byKari{
- position:relative;margin-top:calc(var(--unit)*-.048);margin-bottom:calc(var(--unit)*.017);
+ position:relative;margin-top:calc(var(--unit)*-.01);margin-bottom:calc(var(--unit)*.017);
  font:400 calc(var(--unit)*.083)/1.15 Ink,cursive;letter-spacing:-.045em;
  color:#fff6e9;text-shadow:0 3px 4px #10030b,1px 1px 6px #000;
  transform:rotate(-5deg);animation:ink .49s .15s both;white-space:nowrap;

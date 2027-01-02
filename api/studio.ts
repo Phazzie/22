@@ -4,7 +4,7 @@ import {privateJSON,requireStudio} from '../server/auth.js'
 import {rpc,StorageError} from '../server/database.js'
 import {vault} from '../server/vault.js'
 import {lightFor} from '../lib/studio.js'
-import {scenes,scenePrompt} from '../lib/scenes.js'
+import {browseOrder,scenePrompt} from '../lib/scenes.js'
 import {renderPortrait,validateInputs,ProviderError,reserveCents} from '../lib/provider.js'
 
 const validId=(s:unknown):s is string=>typeof s==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(s)
@@ -82,7 +82,8 @@ export async function handle(request:Request, defer:(job:Promise<void>)=>void=wa
     }
     if(!validId(id))return invalid()
     if(action==='remove')return privateJSON(await rpc(store.proof,'remove',{id}))
-    if(action!=='generate'||confirmed!==true||typeof candid!=='boolean'||!Number.isSafeInteger(scene)||!scenes[scene]
+    // A retired ID can still be in a saved portrait or a request from an older tab.
+    if(action!=='generate'||confirmed!==true||typeof candid!=='boolean'||!Number.isSafeInteger(scene)||!browseOrder.some(id=>id===scene)
        ||!Number.isSafeInteger(minute)||minute<0||minute>=1440||!validateInputs(photos)
        ||photos[0]===photos[1])return invalid()
     if(!key)return privateJSON({error:'Photo generation needs a server key.'},503)

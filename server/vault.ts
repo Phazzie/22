@@ -5,6 +5,10 @@ import wraps from './wraps.json' with {type:'json'}
 import {scenes} from '../lib/scenes.js'
 import {readSession} from './auth.js'
 
+export const launchSceneIds=[30,34,35]
+// Older previews remain in private storage. New ones travel with their plates.
+export const bundledPreviewPath=(id:number)=>id>=36?process.cwd()+'/plates/thumb-'+id+'.bin':null
+
 function derive(label:string, secret:string) {
   return createHash('sha256').update('22:22/v1/'+label+'/'+secret).digest()
 }
@@ -31,12 +35,13 @@ export function vault(request:Request) {
     proof:packed.subarray(32).toString('base64url'),
     async preview(id:number) {
       if(!Number.isSafeInteger(id)||!scenes[id]) throw Error('Invalid scene')
-      const data=await previewBytes(packed.subarray(32).toString('base64url'),id)
+      const file=bundledPreviewPath(id)
+      const data=file?await readFile(file):await previewBytes(packed.subarray(32).toString('base64url'),id)
       return unseal(data,packed.subarray(0,32),'preview/'+id)
     },
     async scene(i:number|string) {
       if(typeof i==='number' ? !Number.isSafeInteger(i)||!scenes[i] : !['coffee','juice','star','hawks','checkpoint'].includes(i)) throw Error('Invalid scene')
-      const slug=typeof i==='string'?i:([30,34,35].includes(i)?'s'+i:null)
+      const slug=typeof i==='string'?i:(launchSceneIds.includes(i)?'s'+i:null)
       const bytes=slug?await launchArt(packed.subarray(32).toString('base64url'),slug):await readFile(process.cwd()+'/plates/'+i+'.bin')
       return unseal(bytes,packed.subarray(0,32),'scene/'+i)
     },

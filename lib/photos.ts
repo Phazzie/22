@@ -25,7 +25,7 @@ function storageError(cause: unknown): Error {
     case 'NotAllowedError':
       return new Error('Allow site storage in your browser to use your private gallery.')
     case 'VersionError':
-      return new Error('Reopen the newest version of 22:22 to use your gallery.')
+      return new Error('Reopen the newest version of Studio 22 to use your gallery.')
     default:
       return new Error('Your gallery is unavailable on this device. Check browser storage and try again.')
   }
@@ -55,7 +55,7 @@ function database(): Promise<IDBDatabase> {
     }
     request.onblocked = () => {
       blocked = true
-      reject(new Error('Close other 22:22 windows and reopen your gallery.'))
+      reject(new Error('Close other Studio 22 windows and reopen your gallery.'))
     }
     request.onerror = () => reject(storageError(request.error))
     request.onsuccess = () => {
@@ -319,7 +319,7 @@ function asFile(data: string, filename: string): File {
   const raw = atob(data.slice(match[0].length))
   const bytes = new Uint8Array(raw.length)
   for (let i=0; i<raw.length; i++) bytes[i] = raw.charCodeAt(i)
-  return new File([bytes], (stem || '22-22') + '.' + ext, {type:'image/' + format})
+  return new File([bytes], (stem || 'studio-22') + '.' + ext, {type:'image/' + format})
 }
 
 function download(file: File) {

@@ -45,7 +45,7 @@ function mp4(samples:Sample[], config:Bytes) {
   const header=box('ftyp',text('isom'),u32(512),text('isomiso2avc1mp41'))
   const media=samples.map(s=>s.data)
   const meta=movie(header.length+movie(0).length+8)
-  return new File([header,meta,u32(8+size(media)),text('mdat'),...media],'22-22.mp4',{type:'video/mp4'})
+  return new File([header,meta,u32(8+size(media)),text('mdat'),...media],'studio-22.mp4',{type:'video/mp4'})
 }
 
 // WebM fallback. Each key frame starts a cluster, indexed from the segment body.
@@ -62,7 +62,7 @@ function webm(samples:Sample[]) {
   const duration=zeros(8)
   new DataView(duration.buffer).setFloat64(0,7000)
   const info=element(0x1549a966,num(0x2ad7b1,1_000_000),element(0x4489,duration),
-    element(0x4d80,text('22:22')),element(0x5741,text('22:22')))
+    element(0x4d80,text('Studio 22')),element(0x5741,text('Studio 22')))
   const tracks=element(0x1654ae6b,element(0xae,num(0xd7,1),num(0x73c5,1),num(0x83,1),
     element(0x86,text('V_VP8')),num(0x23e383,Math.round(1e9/fps)),element(0xe0,num(0xb0,side),num(0xba,side))))
   const groups:{t:number,blocks:Bytes[]}[]=[]
@@ -80,7 +80,7 @@ function webm(samples:Sample[]) {
   }))
   const index=cues(info.length+tracks.length+cues(0).length)
   const body=[info,tracks,index,...clusters]
-  return new File([header,u32(0x18538067),u32(0x10000000+size(body)),...body],'22-22.webm',{type:'video/webm'})
+  return new File([header,u32(0x18538067),u32(0x10000000+size(body)),...body],'studio-22.webm',{type:'video/webm'})
 }
 
 export function canRenderClip():boolean {

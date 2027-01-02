@@ -50,11 +50,19 @@ const hooks = registerHooks({
 const {handle} = await import('../.server-build/api/studio.js')
 const {default:session} = await import('../.server-build/api/session.js')
 const {default:scene} = await import('../.server-build/api/scene.js')
-const {seal} = await import('../.server-build/server/vault.js')
+const {default:health} = await import('../.server-build/api/status.js')
+const {seal,vault} = await import('../.server-build/server/vault.js')
+const {scenes} = await import('../.server-build/lib/scenes.js')
 hooks.deregister()
 
 // Solid blue WebP scene and three different solid gray JPEG dimensions.
 const plate = Buffer.from('UklGRkYAAABXRUJQVlA4IDoAAACQAwCdASpAAEAAPpFIoEwlpCMiIggAsBIJaQAAGHupqAK8QtyAAP7xTa/VpNIvP960XTPdeIYQAAAA','base64')
+// A different RIFF chunk on every fixture catches accidental scene or thumbnail swaps.
+function sample(id,thumb=false) {
+  const tagged=Buffer.concat([plate,Buffer.from('TEST'),Buffer.from([2,0,0,0,id,Number(thumb)])])
+  tagged.writeUInt32LE(tagged.length-8,4)
+  return tagged
+}
 function gray(width, height) {
   const dims = Buffer.alloc(4)
   dims.writeUInt16BE(height,0)
@@ -108,6 +116,11 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
   process.chdir(scratch)
   await mkdir('plates')
   await writeFile('plates/29.bin',seal(plate,plateKey,'scene/29'))
+  for(let id=0;id<=51;id++){
+    if([29,30,34,35].includes(id))continue
+    await writeFile('plates/'+id+'.bin',seal(sample(id),plateKey,'scene/'+id))
+    if(id>=36)await writeFile('plates/thumb-'+id+'.bin',seal(sample(id,true),plateKey,'preview/'+id))
+  }
   await db.exec(await readFile(relative('db/launch.sql'),'utf8'))
   const remote=new Map()
   for(const id of [30,34,35]){
@@ -124,6 +137,15 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
   let provider = success
   let loseReply = ''
   t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url.startsWith('https://api.openai.com/v1/models/') && options.headers.Authorization==='Bearer test-provider'){
+      return Response.json({id:url.split('/').at(-1)})
+    }
+    if([rpcURL+'studio22_health',rpcURL+'studio22_launch_ready'].includes(url)&&options.headers.apikey==='test-project')return Response.json(true)
+    if(url===rpcURL+'studio22_preview'&&options.headers.apikey==='test-project'){
+      const {proof,scene_number:id}=JSON.parse(options.body)
+      if(!Object.values(proofs).includes(proof)||id>=36)return Response.json(null)
+      return Response.json(seal(sample(id,true),plateKey,'preview/'+id).toString('base64'))
+    }
     if (url==='https://api.openai.com/v1/images/edits' && options.headers.Authorization==='Bearer test-provider') {
       edits.push(JSON.parse(options.body))
       return provider()
@@ -177,14 +199,80 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     }
     assert.equal((await scene.fetch(new Request(origin+'/sets/29.webp'))).status,401)
     assert.equal((await scene.fetch(new Request(origin+'/sets/99.webp',{headers:guest}))).status,404)
-    await send(guest,{...edit(),scene:31},503)
-    await send(guest,{...edit(),scene:36},400)
+    await rm('plates/31.bin')
+    try { await send(guest,{...edit(),scene:31},503) }
+    finally { await writeFile('plates/31.bin',seal(sample(31),plateKey,'scene/31')) }
+    await send(guest,{...edit(),scene:52},400)
     await send(guest,{...edit(),confirmed:false},400)
     await send(guest,{...edit(),photos:[photos[0],photos[0]]},400)
     await send(guest,{...edit(),photos:['data:image/jpeg;base64,bad']},400)
     await send({...guest,'x-studio-scope':owner['x-studio-scope']},edit(),401)
     assert.equal((await status(owner)).available,200)
     assert.equal(edits.length,0)
+  })
+  await t.test('upgrading past scene ID 35 preserves retired portraits and charges but blocks new edits for those scenes',async()=>{
+    await reset()
+    const id=randomUUID()
+    const store=vault(new Request(origin+'/api/studio',{headers:guest}))
+    await db.exec(`
+      alter table studio.jobs drop constraint jobs_scene_check;
+      alter table studio.jobs add constraint jobs_scene_check check(scene between 0 and 35);
+      update studio.budget set cap=2000, paused=true;`)
+    await db.query("insert into studio.jobs(id,principal,scene,minute,state,cost,ciphertext) values($1,'guest',2,1342,'done',5,$2)",
+      [id,store.encrypt(prefix+output,id)])
+    await db.exec(await readFile(relative('db/studio.sql'),'utf8'))
+    for(const retired of [2,3,4,6,9,10,11,13])await send(guest,{...edit(),scene:retired},400)
+    assert.equal(edits.length,0)
+    const view=await status(guest)
+    assert.equal(view.available,1995)
+    assert.equal(view.paused,true)
+    assert.equal(view.jobs.length,1)
+    assert.equal(view.jobs[0].scene,2)
+    assert.deepEqual(await retrieve(guest,id),{id,data:prefix+output})
+    await retrieve(owner,id,404)
+  })
+  await t.test('all 16 new scenes privately serve their own thumbnail and plate, then complete with the correct prompt and stable ID',async()=>{
+    await reset()
+    const load=async(path,headers)=>scene.fetch(new Request(origin+path,{headers}))
+    const legacy=await load('/api/scene?thumb=35',guest)
+    assert.deepEqual(Buffer.from(await legacy.arrayBuffer()),sample(35,true))
+    assert.equal((await load('/api/scene?thumb=36')).status,401)
+    assert.equal((await load('/api/scene?thumb=52',guest)).status,404)
+    for(let id=36;id<=51;id++){
+      const full=sample(id),thumb=sample(id,true)
+      for(const [path,expected] of [['/sets/'+id+'.webp',full],['/api/scene?thumb='+id,thumb]]){
+        const res=await load(path,guest)
+        assert.equal(res.status,200,path)
+        assert.match(res.headers.get('cache-control'),/private, no-store/)
+        assert.deepEqual(Buffer.from(await res.arrayBuffer()),expected)
+      }
+      const task={...edit(),scene:id}
+      await send(guest,task,202)
+      await settle()
+      assert.ok(edits.at(-1).prompt.includes(scenes[id][1]))
+      assert.equal(edits.at(-1).images.at(-1).image_url,'data:image/webp;base64,'+full.toString('base64'))
+      const job=(await status(guest)).jobs.find(j=>j.id===task.id)
+      assert.equal(job.scene,id)
+      assert.equal(job.state,'done')
+      assert.deepEqual(await retrieve(guest,task.id),{id:task.id,data:prefix+output})
+    }
+    assert.equal(edits.length,16)
+    assert.equal((await status(guest)).available,120)
+  })
+  await t.test('status reports visible vs historical counts and fails when a bundled thumbnail is missing',async()=>{
+    const check=()=>health.fetch(new Request(origin+'/api/status'))
+    const res=await check()
+    assert.equal(res.status,200)
+    const {scenes,visible,files,bundledPreviews}=await res.json()
+    assert.deepEqual([scenes,visible,files,bundledPreviews],[52,44,52,16])
+    await rm('plates/thumb-51.bin')
+    try{
+      const broken=await check()
+      assert.equal(broken.status,503)
+      assert.equal((await broken.json()).bundledPreviews,15)
+    }finally{
+      await writeFile('plates/thumb-51.bin',seal(sample(51,true),plateKey,'preview/51'))
+    }
   })
   await t.test('Friends, One Tree Hill and The Mighty Ducks open and complete with the selected scene in the ledger',async()=>{
     await reset()

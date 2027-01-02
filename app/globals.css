@@ -97,7 +97,7 @@ p{font-size:1rem}
 .installGuide strong{color:var(--ink);font-weight:600}
 .installGuide p:last-child{margin-bottom:0}
 .gate{width:min(100%,402px);padding:36px 26px;text-align:center}
-.gate h1{font:100 84px/1.14 Hours,sans-serif;letter-spacing:-.067em;margin:0 0 26px;text-shadow:0 0 18px #ffffff4d}
+.gate .studioBrand{--unit:min(80vw,328px);margin-bottom:26px}
 .gate input{width:100%;min-height:52px;padding:0 17px;margin:8px 0 12px;background:#1c1d22;border:1px solid #484954;border-radius:18px}
 .gate [role=alert]{color:#ffc19f}
 .context img{width:30px;height:30px;object-fit:cover;border-radius:10px}
@@ -163,8 +163,13 @@ body:has(dialog[open]){overflow:hidden}
 .entrance-aura{position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 36%,#17223e99,transparent 46%),radial-gradient(ellipse at 50% 83%,#5f000c4f,transparent 47%);pointer-events:none}
 .entrance-card{display:flex;align-items:center;flex-direction:column;justify-content:center;min-height:100svh;width:min(100%,500px);padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));--unit:min(100vw,49svh,475px)}
 .entrance-heading{position:relative;z-index:2;text-align:center;margin-bottom:calc(var(--unit)*.017);pointer-events:none}
-.entrance-heading h1,.admit{font:100 calc(var(--unit)*.255)/1 Hours,sans-serif;letter-spacing:-.075em;margin:0;color:#ff374f;text-shadow:0 0 7px #ff163aaa,0 0 32px #f7132d88;animation:lightup .85s both;padding-right:.075em}
-.entrance-heading h1 span{font-size:.92em;vertical-align:7%}
+.studioBrand{
+  margin:0;white-space:nowrap;font:800 calc(var(--unit)*.224)/1 Rink,sans-serif;
+  font-size-adjust:ch-width .45;letter-spacing:-.045em;text-transform:uppercase;transform:skewX(-8deg);
+  color:#fff4e6;text-shadow:0 0 16px #fff4e633;
+}
+.studioBrand span{color:#ff2844;text-shadow:0 0 7px #ff163a99,0 0 32px #f7132d66}
+.entrance-heading h1{animation:lightup .85s both}
 
 
 @keyframes ink{from{clip-path:inset(-50% 110% -50% -30%)}to{clip-path:inset(-50% -50% -50% -30%)}}

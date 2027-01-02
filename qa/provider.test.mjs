@@ -104,7 +104,8 @@ test('checks every bundled plate and never submits sealed bytes to the image pro
   const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected network request') })
   const plates = new URL('../plates/', import.meta.url)
   const names = readdirSync(plates).filter(name => name.endsWith('.bin')).sort()
-  assert.deepEqual(names.filter(n=>n!=='30.bin'), Array.from({length: 34}, (_, id) => id + '.bin').filter(n=>n!=='30.bin').sort())
+  const files = Array.from({length:52},(_,i)=>i).flatMap(i=>[30,34,35].includes(i)?[]:i<36?[i+'.bin']:[i+'.bin','thumb-'+i+'.bin'])
+  assert.deepEqual(names,files.sort())
   for (const name of names) {
     const bytes = readFileSync(new URL(name, plates))
     assert.ok(bytes.length > 28, name)

@@ -4,7 +4,9 @@ import {
   ImagePlus, ArrowLeft, Clapperboard, ChevronRight, Shuffle, LoaderCircle, ChevronDown, Clock3, LayoutGrid, RefreshCw, Check
 } from 'lucide-react'
 import { lightFor, clockText, chooseScene, maySubmit } from '../lib/studio'
-import { backdrop, scenes } from '../lib/scenes'
+import { backdrop, browseOrder, scenes } from '../lib/scenes'
+import { lines, tagline } from '../lib/lines'
+import { poster } from '../lib/poster'
 import { asGlobe } from '../lib/compose'
 import { clearGallery, preparePhoto, readPhoto, savedSource, savePhoto, sharePhoto, type Photo } from '../lib/photos'
 import { session } from './session'
@@ -19,7 +21,7 @@ import './flow.css'
 import type { Account } from './api'
 
 const MotionStudio = lazy(() => import('./MotionStudio').catch(() => ({
-  default: () => <p role="alert">Couldn’t load effects. Reconnect and reopen 22:22. Your portrait is still in Saved.</p>
+  default: () => <p role="alert">Couldn’t load effects. Reconnect and reopen Studio 22. Your portrait is still in Saved.</p>
 })))
 type Panel = '' | 'fx' | 'progress' | 'camera' | 'scenes' | 'saved' | 'settings' | 'review' | 'detail' | 'select' | 'remove' | 'extra' | 'signout'
 const money = (cents: number) => '$' + (cents / 100).toFixed(2)
@@ -43,7 +45,8 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
   const [busy, setBusy] = useState('')
   const [toast, notify] = useState('')
   const [tab, setTab] = useState('All')
-  const [format, setFormat] = useState<'photo' | 'globe' | 'original'>('photo')
+  const [format, setFormat] = useState<'photo' | 'poster' | 'globe' | 'original'>('photo')
+  const [print,setPrint] = useState('')
   const [globe, setGlobe] = useState('')
   const [shake, setShake] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -90,6 +93,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     if (panel === 'scenes') sceneScroll.current = dialog.current?.scrollTop ?? 0
     if (next !== 'detail' && next !== 'remove' && next !== 'fx') {
       setResult(null)
+      setPrint('')
       setOriginal(null)
       setGlobe('')
       setWarning('')
@@ -107,7 +111,8 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       await readPhoto(scope,photo.source).catch(() => null)) : null
     setOriginal(linked)
     setResult(photo)
-    setFormat('photo')
+    setFormat(photo.kind==='result' && lines[photo.scene] ? 'poster' : 'photo')
+    setPrint('')
     setGlobe('')
     open('detail')
   }
@@ -123,7 +128,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     try {
       const previous = JSON.parse(localStorage.getItem(settingsKey) || '{}')
       if (previous.candid === true) setCandid(true)
-      if (Number.isInteger(previous.scene) && scenes[previous.scene]) setScene(previous.scene)
+      if (browseOrder.includes(previous.scene)) setScene(previous.scene)
       if (typeof previous.hour === 'number' && previous.hour >= 0 && previous.hour < 24) setHour(previous.hour)
     } catch { /* Use Moonlit meadow at 22:22. */ }
   }, [settingsKey])
@@ -178,6 +183,13 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
     }
   }, [result, panel, globe, format])
 
+  useEffect(() => {
+    if (panel!=='detail'||format!=='poster'||!result||print) return
+    let live = true
+    poster(result.data,result.scene).then(data=>{ if(live)setPrint(data) })
+      .catch(e=>{ if(live){setFormat('photo'); handle(e)} })
+    return ()=>{live=false}
+  },[panel,result,print,format])
   function go(i: number) {
     recents.current = [scene, ...recents.current].slice(0, 3)
     setScene(i)
@@ -192,7 +204,11 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       e.stopPropagation()
     }
   }
-  function roll() { go(chooseScene(scene, recents.current, scenes.length, Math.random())) }
+  function roll(pool:readonly number[]=browseOrder) {
+    if(!pool.length)return
+    const index=(id:number)=>pool.indexOf(id)
+    go(pool[chooseScene(index(scene),recents.current.map(index),pool.length,Math.random())])
+  }
   const lastShuffle = useRef(0)
   useEffect(() => {
     if (!shake || panel) return
@@ -295,13 +311,13 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       window.dispatchEvent(new CustomEvent('studio-logout', {detail: warning}))
     })
   }
-  const out = format === 'globe' ? globe : result?.data
+  const out = format === 'globe' ? globe : format === 'poster' ? print : result?.data
   const list = photos.filter(p => tab === 'All' || tab === 'Favorites' && p.favorite ||
     tab === 'Photos' && p.kind === 'source' || tab === 'Portraits' && p.kind === 'result')
   const showJobs = tab === 'All' || tab === 'Portraits'
   const remote = showJobs ? account?.jobs.filter(j => !photos.some(p => p.id === j.id)) || [] : []
   const titles = {
-    '':'', fx:'Make it move', camera:'Camera', saved:'Saved', settings:'Your studio', detail:result?.kind === 'source' ? 'Your photo' : scenes[result?.scene ?? 0][0],
+    '':'', fx:'Make it move', camera:'Camera', saved:'Saved', settings:'Your studio', detail:result?.kind === 'source' ? 'Your photo' : scenes[result?.scene ?? 0]?.[0] ?? 'Portrait',
     remove:'Delete photo?', review:'Review your photo', scenes:'Choose a scene', select:source ? 'Change photo' : 'Add your photo',
     progress:pending ? 'Creating portrait…' : 'Portrait status',
     extra:'Second photo', signout:'Sign out and clear this gallery?'
@@ -339,7 +355,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       <Globe paused={!!panel} scene={scene} hour={hour} go={go} saved={gallery} openPhoto={pop('select')}/>
       <div className="context">
         <button onClick={pop(source ? 'select' : 'scenes')}>{source ? <><img src={source.data} alt=""/>Your photo</> : <><LayoutGrid size={14}/>All scenes</>}</button>
-        <i/>{lightFor(hour)}<button aria-label="Surprise me" onClick={roll}><Shuffle size={16}/></button>
+        <i/>{lightFor(hour)}<button aria-label="Surprise me" onClick={()=>roll()}><Shuffle size={16}/></button>
       </div>
       <Dial hour={hour} set={setHour}/>
       <footer>
@@ -367,6 +383,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               <div className="lookTitle"><h3>{scenes[scene][0]}</h3><button onClick={pop('scenes')}>Change scene</button></div>
               <img key={scene} src={backdrop(scene)} alt="Selected scene"/>
               <p>{sceneNotes[scene]}</p>
+              {tagline(scene) && <div className="printLine"><b>Poster</b> {tagline(scene)}</div>}
             </section>}
           <div className="photoActions">
             {!second && <p>Choose a solo photo. You’ll review it before the AI puts you in the scene.</p>}
@@ -390,6 +407,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               </div>
               <h3>{scenes[scene][0]}</h3>
               <p>{sceneNotes[scene]}</p>
+              {tagline(scene) && <div className="printLine"><b>Poster</b> {tagline(scene)}</div>}
             </section>
             <div className="summary"><span>{clockText(hour)} · {lightFor(hour)}</span>
               <button aria-expanded={timeOpen} onClick={() => setTimeOpen(!timeOpen)}>{timeOpen ? 'Done' : 'Change time'}</button>
@@ -419,7 +437,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
         </>}
         {panel === 'progress' && <section className="progress22">
           <img src={backdrop(activeScene)} alt="Scene reference"/>
-          <h3>{scenes[activeScene][0]}</h3>
+          <h3>{(scenes[activeScene]?.[0] ?? 'Saved')}</h3>
           {pending ? <>
             <p role="status"><LoaderCircle className="spin" size={20}/>{connectionError || (studio.sending ? 'Sending your photo…' : studio.ticketKnown ? 'Blending your photo into the scene…' : 'Checking your request…')}</p>
             <p>Your portrait will open here when it’s ready. You can also find it in Saved.</p>
@@ -431,7 +449,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
           <button className="link" onClick={gallery}><Images/>Open Saved</button>
         </section>}
         {panel === 'saved' && <>
-          {ready && <button className="primary" onClick={viewReady}>View {scenes[ready.scene][0]} portrait</button>}
+          {ready && <button className="primary" onClick={viewReady}>View {(scenes[ready.scene]?.[0] ?? 'Saved')} portrait</button>}
           {opener}
           <div className="tabs">{['All','Photos','Portraits','Favorites'].map(t =>
             <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
@@ -444,7 +462,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               (j.state === 'unknown' ? 'Waiting for owner review' : 'Couldn’t finish this photo')
             return <button key={j.id} className="job" disabled={waiting || !ready}
               onClick={() => void work('Opening portrait', async () => show(await studio.retrieve(j)))}>
-              {waiting ? <LoaderCircle className="spin"/> : <Clock3/>}{scenes[j.scene][0]} · {label}</button>
+              {waiting ? <LoaderCircle className="spin"/> : <Clock3/>}{(scenes[j.scene]?.[0] ?? 'Saved')} · {label}</button>
           })}
           {showJobs && pending && <p role="status">You can come back to Saved to check progress.</p>}
           {studio.loaded && !list.length && !remote.length && !(showJobs && pending) && <p className="empty">
@@ -452,18 +470,19 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               tab === 'Portraits' ? 'Your AI portraits will appear here.' :
               'Take a photo or choose one from your library. Tap Save for reuse when you review it.'}</p>}
           <div className="thumbs">{list.map(p => <button onClick={() => void work('Opening photo',async () => show(await readPhoto(scope,p.id)))} key={p.id}>
-            <img loading="lazy" alt={p.kind === 'source' ? 'Saved photo' : scenes[p.scene][0] + ' AI portrait'} src={p.thumb}/>
+            <img loading="lazy" alt={p.kind === 'source' ? 'Saved photo' : (scenes[p.scene]?.[0] ?? 'Saved') + ' AI portrait'} src={p.thumb}/>
             {p.favorite && <Heart fill="white"/>}</button>)}</div>
           <p className="note">Your saved photos and favorites stay on this device. AI portraits also have a private server copy.</p>
         </>}
         {panel === 'fx' && result?.kind==='result' &&
-          <Suspense fallback={<p role="status">Opening effects…</p>}><MotionStudio data={result.data}/></Suspense>}
+          <Suspense fallback={<p role="status">Opening effects…</p>}><MotionStudio data={format==='poster' && print ? print : result.data}/></Suspense>}
         {panel === 'detail' && result && <>
           {warning && <p role="status">{warning}</p>}
-          <img className="hero" alt="Selected photo" src={format === 'original' && original ? original.data : out || result.data}/>
-          <div className="tabs">
+          <img className="hero" alt="Selected photo" aria-description={format==='poster'||format==='globe'?tagline(result.scene):undefined} src={format === 'original' && original ? original.data : out || result.data}/>
+          <div className="tabs detailTabs">
             {result.kind === 'result' && <>
-              <button aria-pressed={format === 'photo'} onClick={() => setFormat('photo')}>Clean</button>
+              {lines[result.scene] && <button aria-pressed={format==='poster'} onClick={()=>setFormat('poster')}>Poster</button>}
+              <button aria-pressed={format === 'photo'} onClick={() => setFormat('photo')}>{result.scene===35?'Hawks':'Clean'}</button>
               <button aria-pressed={format === 'globe'} onClick={() => setFormat('globe')}>Globe</button>
               {original && <button aria-pressed={format === 'original'} onClick={() => setFormat('original')}>Original</button>}
             </>}
@@ -474,13 +493,14 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
             })}><Heart size={19} fill={result.favorite ? '#ffb968' : 'none'}/>{result.kind === 'source' && 'Favorite'}</button>
           </div>
           {result.kind==='result' && format!=='original' &&
-            <button aria-label="Make it move" className="motionLaunch" onClick={pop('fx')}>
+            <button aria-label="Make it move" className="motionLaunch" disabled={format==='poster' && !print} onClick={pop('fx')}>
               <Clapperboard size={21}/>Make it move <span>7s video</span><ChevronRight size={18}/>
             </button>}
+          {format==='poster' && !print && <p role="status">Preparing poster…</p>}
           {format === 'globe' && !globe && <p role="status">Preparing globe…</p>}
           {format === 'original' ? <p>Original photo for comparison</p> : <div className="row">
-            <button className="tray" disabled={!out} onClick={() => {if (out) savePhoto(out, format === 'globe' ? '22-22-globe' : '22-22-photo')}}><Download/>Download</button>
-            <button className="tray" disabled={!out} onClick={() => {if (out) void sharePhoto(out,'22-22').catch(handle)}}><Share2/>Share</button>
+            <button className="tray" disabled={!out} onClick={() => {if (out) savePhoto(out, format === 'globe' ? 'studio-22-globe' : format === 'poster' ? 'studio-22-poster' : 'studio-22-photo')}}><Download/>Download</button>
+            <button className="tray" disabled={!out} onClick={() => {if (out) void sharePhoto(out,'studio-22').catch(handle)}}><Share2/>Share</button>
           </div>}
           {(original || result.kind === 'source') && <button className="primary" onClick={() => choose(original || result)}>
             {original ? 'Reuse original photo' : 'Use this photo'}</button>}
@@ -515,9 +535,9 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               }
             })}>Review {new Date(j.created).toLocaleString()} · {money(j.cost)}</button>)}
           </>}
-          <hr/><h3>22:22 · Kari’s photo studio</h3>
+          <hr/><h3>Studio 22</h3>
           <button className="tray" onClick={()=>{dialog.current?.close(); open('');replay()}}>Replay the opening</button>
-          <p>Tap Scenes to search for a template, or swipe the globe. Take a photo, upload one or reuse a saved photo. Review the photo and scene together, then tap Generate photo. The finished portrait opens automatically. Drag the dial to change the light. Tap the clock to reset to 22:22.</p>
+          <p>Tap Scenes to search for a template, or swipe the globe. Take a photo, upload one or reuse a saved photo. Review the photo and scene together, then tap Generate photo. The finished portrait opens automatically. For pop culture photos, Poster adds a punchline. Choose Clean to save the photo without text. The Hawks photo always keeps its original caption. Drag the dial to change the light. Tap the clock to reset to 22:22.</p>
           <button className="tray" aria-pressed={shake} onClick={() => void toggleMotion().catch(handle)}><Shuffle/>Shake to shuffle · {shake ? 'On' : 'Off'}</button>
           <hr/><h3>Private photos</h3>
           <p>Only Generate photo sends your references through the studio to OpenAI. Save for reuse keeps them on this device. Deleting a portrait from the studio doesn’t control provider retention.</p>

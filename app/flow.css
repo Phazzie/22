@@ -47,3 +47,11 @@ dialog[data-panel=review] .top,.confirm22{position:static;flex-shrink:0;box-shad
 .motionLaunch{position:relative;display:flex;width:100%;min-height:56px;border:1px solid #ee73745c;background:radial-gradient(ellipse at 0% 100%,#74173770,transparent 70%),linear-gradient(120deg,#351326,#1e1831);border-radius:19px;gap:10px;margin:10px 0 8px;padding:8px 15px;font-weight:630;font-size:16px}
 .motionLaunch svg{color:#ff9c95}.motionLaunch span{font-size:13px;color:#f0b6d5;font-weight:500}
 .motionLaunch svg:last-child{margin-left:auto;color:#fae2e9}
+
+.printLine{font:500 15px/1.35 Georgia,serif;color:#fff4dc;margin:6px 0 10px}
+.printLine b{display:inline-block;font:800 15px/1 Rink,sans-serif;color:#ff95a4;letter-spacing:.04em;text-transform:uppercase;margin-right:4px}
+.detailTabs button{min-height:44px;padding-inline:2px}
+.detailTabs button[aria-label=Favorite]:has(svg:only-child){flex:0 0 44px}
+.studio header .sceneName{overflow-wrap:anywhere}
+.studio header .sceneName svg{flex-shrink:0}
+@media(max-width:365px){.detailTabs{gap:2px}.detailTabs button{font-size:12px}}

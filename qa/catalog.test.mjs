@@ -1,20 +1,35 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {scenes,scenePrompt,browseOrder,popScenes,castScenes,neighbor} from '../lib/scenes.ts'
+import {lines,tagline} from '../lib/lines.ts'
+import {sceneNotes} from '../lib/sceneNotes.ts'
+import {scenes,scenePrompt,browseOrder,popScenes,castScenes,neighbor,retiredScenes,newScenes,treeHillScenes} from '../lib/scenes.ts'
 
-test('36 stable and reachable scenes, retaining original cast selections and eight named settings',()=>{
-  assert.equal(scenes.length,36)
+test('52 permanent scene IDs, 44 playable, 16 new and no retired scenes in navigation',()=>{
+  assert.equal(scenes.length,52)
+  assert.equal(sceneNotes.length,52)
+  assert.equal(browseOrder.length,44)
+  assert.deepEqual(retiredScenes,[2,3,4,6,9,10,11,13])
+  assert.deepEqual(treeHillScenes,[36,37,38,39,34])
+  assert.deepEqual([...newScenes].sort((a,b)=>a-b),Array.from({length:16},(_,i)=>i+36))
   assert.equal(scenes[0][0],'Moonlit meadow')
   assert.equal(browseOrder[0],35)
-  assert.deepEqual([...browseOrder].sort((a,b)=>a-b),Array.from({length:36},(_,i)=>i))
-  assert.deepEqual(popScenes.map(i=>scenes[i][0]),['Mean Girls','Dawson’s Creek','TRL','Backstreet Boys','Friends','Clueless','One Tree Hill','The Mighty Ducks'])
+  assert.deepEqual([...browseOrder,...retiredScenes].sort((a,b)=>a-b),Array.from({length:52},(_,i)=>i))
+  assert.equal(popScenes.length,24)
+  assert.deepEqual(popScenes.filter(i=>i<36).sort((a,b)=>a-b).map(i=>scenes[i][0]),['Mean Girls','Dawson’s Creek','TRL','Backstreet Boys','Friends','Clueless','One Tree Hill','The Mighty Ducks'])
   assert.deepEqual(castScenes.map(i=>scenes[i][0]),['Mall Rats ’99','He Owns the Tree Farm','We Both Do','Bingo Getaway','Who Shook It?','Halo Repair','Sign My Face','Rare Human','Bad Counsel','The Only One'])
   const signatures=['Burn Book','Dawson and Pacey','Carson Daly','Howie Dorough','Central Perk','Cher Horowitz','elf costume','2027','River Court','Gordon Bombay']
   for (let i=26;i<36;i++) assert.ok(scenes[i][1].includes(signatures[i-26]),scenes[i][0])
   for(const name of ['Rachel','Joey'])assert.ok(scenes[30][1].includes(name),name)
   assert.doesNotMatch(scenes[30][1],/\b(?:Monica|Phoebe|Ross|Chandler)\b/)
   for(const phrase of ['Adam Banks','Kari MFing Morrison was a hawk!'])assert.ok(scenes[35][1].includes(phrase),phrase)
+  for (const id of popScenes){
+    assert.ok(sceneNotes[id].length>12)
+    if(id!==35)assert.match(tagline(id),/Kari/)
+    assert.ok(scenePrompt(id,'Twilight').includes('uncaptioned'))
+  }
+  assert.equal(Object.keys(lines).length,23)
+  assert.equal(new Set(Object.keys(lines).map(n=>tagline(Number(n)))).size,23)
   for(const i of browseOrder){
     assert.equal(neighbor(neighbor(i,1),-1),i)
     if(![30,34,35].includes(i))assert.ok(readFileSync(new URL('../plates/'+i+'.bin',import.meta.url)).length>10000)
@@ -39,6 +54,7 @@ test('protect each reviewed title, role and image from accidental substitutions'
     assert.equal(expected.id,i)
     assert.equal(name,expected.name,'Renamed scene '+i)
     assert.equal(digest(direction),expected.actionHash,'Recheck staging for '+name)
+    if(i>=36)assert.equal(digest(readFileSync(new URL('../plates/thumb-'+i+'.bin',import.meta.url))),expected.previewHash,'Recheck preview for '+name)
     if([30,34,35].includes(i)){
       const sql=readFileSync(new URL('../db/launch.sql',import.meta.url),'utf8')
       assert.ok(sql.includes("'s"+i+"'") && sql.includes(expected.fileHash),'Missing private scene or reviewed hash '+name)
@@ -52,6 +68,9 @@ test('the Android entrypoint stays standalone and never ships raw gallery assets
   const {existsSync}=await import('node:fs')
   const file=n=>new URL('../public/'+n,import.meta.url)
   const manifest=JSON.parse(readFileSync(file('manifest.webmanifest'),'utf8'))
+  assert.equal(manifest.name,'Studio 22')
+  assert.equal(manifest.short_name,'Studio 22')
+  assert.equal(manifest.id,'/')
   assert.equal(manifest.display,'standalone')
   assert.equal(manifest.start_url,'/')
   assert.equal(manifest.scope,'/')

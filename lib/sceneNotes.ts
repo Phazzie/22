@@ -35,5 +35,21 @@ export const sceneNotes:string[] = [
   'Take the holiday stage in a sequined elf costume.',
   'Ring in 2027 under the Times Square ball.',
   'Join Peyton and Brooke at the River Court in jersey 22.',
-  'Suit up as a Hawk between Gordon Bombay and Adam Banks.'
+  'Suit up as a Hawk between Gordon Bombay and Adam Banks.',
+  "Take the mic from Peyton while Haley backs you up on guitar.",
+  "Bring a very long receipt to Brooke and Victoria’s boutique.",
+  "Take the trophy between Lucas and Nathan, still wearing the net.",
+  "Stay up trading records with Peyton in her red bedroom.",
+  "Take the stand as the woman who gave Chutney her perm.",
+  "Cut Paolo’s backing track in front of the entire Colosseum.",
+  "Show Torrance and Sparky who invented spirit fingers.",
+  "Claim the crown while Mia watches Queen Clarisse do the honors.",
+  "Make the red dress entrance. Keep the glasses.",
+  "Defend Salem in the Spellman kitchen with Sabrina as your witness.",
+  "Explain the lit Black Flame Candle to the Sanderson sisters.",
+  "Get Jack, Rose and yourself on that one piece of wood.",
+  "Check Howie and Nick into Room 22 at the haunted mansion.",
+  "Take the one thing Joey never shares. Rachel saw it happen.",
+  "Back up Cher’s version of events at the DMV.",
+  "Save the holiday show when the Plastics lose their backing track."
 ]

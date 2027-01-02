@@ -6,8 +6,8 @@ import Launch from './Launch'
 import './globals.css'
 
 const Studio = lazy(() => import('./Studio').catch(() => ({
-  default: () => <main><section className="gate"><h1>22:22</h1>
-    <p role="alert">Couldn’t load the editor. Check your connection and reopen 22:22.</p>
+  default: () => <main><section className="gate"><h1 className="studioBrand">Studio <span>22</span></h1>
+    <p role="alert">Couldn’t load the editor. Check your connection and reopen Studio 22.</p>
     <a className="primary" href="/">Reload studio</a></section></main>
 })))
 
@@ -19,7 +19,7 @@ class StudioBoundary extends Component<{children:ReactNode},{failed:boolean}> {
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
   render(){
-    if(this.state.failed)return <div className="boot22" role="alert"><strong>22:22</strong>
+    if(this.state.failed)return <div className="boot22" role="alert"><strong>Studio 22</strong>
       <p>The studio couldn’t finish opening.</p><a href="/">Reload studio</a>
     </div>
     return this.props.children
@@ -27,7 +27,7 @@ class StudioBoundary extends Component<{children:ReactNode},{failed:boolean}> {
 }
 
 function Opening() {
-  return <main><section className="gate"><h1>22:22</h1><p role="status">Opening your studio…</p></section></main>
+  return <main><section className="gate"><h1 className="studioBrand">Studio <span>22</span></h1><p role="status">Opening your studio…</p></section></main>
 }
 
 function App() {
