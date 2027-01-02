@@ -206,3 +206,30 @@ body:has(dialog[open]){overflow:hidden}
 @keyframes studioPulse{to{opacity:.64;filter:drop-shadow(0 0 20px #ff274a)}}
 @media(max-height:675px){.entrance-card{--unit:min(93vw,46svh);padding-top:8px;padding-bottom:8px}.entrance-note{margin-top:9px}.entrance-unlock{margin-top:9px}.callout{margin-bottom:6px;min-height:38px}}
 @media(prefers-reduced-motion:reduce){.entrance *,.entrance *::after,.checkpoint *{animation:none!important}}
+
+/* Keep the globe and actions in the same view when the phone turns sideways. */
+@media (orientation:landscape) and (max-height:510px) and (min-width:480px){
+ .studio{
+   --wide:min(41vw,82svh,350px); display:grid; width:min(100%,790px);
+   grid-template-columns:var(--wide) minmax(0,1fr); column-gap:clamp(12px,3vw,26px);
+   align-content:space-evenly; justify-items:center;
+   padding:calc(4px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))
+ }
+ .studio .orb{grid-area:1/1/6/2}
+ .studio .prev{left:-4px}
+ .studio .next{right:-4px}
+ .studio header,.studio .dial,.studio footer{width:min(100%,365px)}
+ .studio .clock{font-size:clamp(33px,14svh,70px)}
+ .studio .context{margin:0}
+ .studio footer{gap:7px}
+ .studio footer .set{font-size:16px}
+ .studio footer button{min-width:44px;min-height:44px}
+}
+@media (orientation:landscape) and (max-height:315px) and (min-width:480px){
+ .studio .clock{font-size:32px}
+ .studio .dial{width:min(100%,280px)}
+ .studio .context{margin:-4px 0}
+ .studio footer{margin:0}
+ .studio footer button{height:49px}
+ .studio footer .set{height:49px;min-height:49px}
+}

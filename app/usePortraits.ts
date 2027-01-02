@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RequestError, studioApi, type Account, type Job } from './api'
 import { deletePhoto, listPhotos, putPhoto, type Photo } from '../lib/photos'
 import { scenes } from '../lib/scenes'
+import { hawksPoster } from '../lib/hawks'
 
 type Ticket = Pick<Job, 'id' | 'scene' | 'minute' | 'created'> & { source?: string }
 type Feedback = { fail: (error: string) => void, notify: (message: string) => void }
@@ -33,7 +34,14 @@ export function usePortraits(scope: string, { fail, notify }: Feedback) {
   const active = useRef(true)
   const serial = useRef(0)
   const restoring = useRef('')
+  const offline = useCallback(() => {
+    // Discard an older status reply if the connection drops during review.
+    ++serial.current
+    setAccount(null)
+    setConnectionError('You’re offline. Reconnect to continue.')
+  }, [])
   const refresh = useCallback(async () => {
+    if (navigator.onLine === false) return offline()
     const order = ++serial.current
     try {
       const status = await api.status()
@@ -48,7 +56,7 @@ export function usePortraits(scope: string, { fail, notify }: Feedback) {
     } finally {
       if (active.current && order === serial.current) setLastCheck(order)
     }
-  }, [api])
+  }, [api, offline])
 
   useEffect(() => {
     active.current = true
@@ -65,14 +73,16 @@ export function usePortraits(scope: string, { fail, notify }: Feedback) {
     }
     document.addEventListener('visibilitychange', check)
     window.addEventListener('online', check)
+    window.addEventListener('offline', offline)
     window.addEventListener('storage', changed)
     return () => {
       active.current = false
       window.removeEventListener('storage', changed)
       window.removeEventListener('online', check)
+      window.removeEventListener('offline', offline)
       document.removeEventListener('visibilitychange', check)
     }
-  }, [scope, refresh, fail, key])
+  }, [scope, refresh, offline, fail, key])
 
   const job = account?.jobs.find(j => j.id === ticket?.id)
   const pending = !!ticket || !!account?.jobs.some(j => j.state === 'pending')
@@ -96,8 +106,7 @@ export function usePortraits(scope: string, { fail, notify }: Feedback) {
       throw Error('Couldn’t open this portrait. Check Saved again.')
     }
     if (meta.scene===35) {
-      const {hawksPoster}=await import('../lib/hawks')
-      data=await hawksPoster(data)
+      data = await hawksPoster(data)
       if(!active.current) throw Error('Please reopen your studio.')
     }
     const photo: Photo = {
@@ -115,8 +124,11 @@ export function usePortraits(scope: string, { fail, notify }: Feedback) {
   const retrieve = useCallback(async (meta: Ticket) => {
     const response = await api.retrieve(meta.id)
     if (!response.data) throw Error('Your portrait isn’t ready. Check Saved again shortly.')
-    return receive(meta, response.data)
-  }, [api, receive])
+    // The server never sees the local original's ID. Preserve that link if
+    // the user opens a completed job manually after an interrupted download.
+    const source = meta.source ?? (ticket?.id === meta.id ? ticket.source : undefined)
+    return receive({...meta, source}, response.data)
+  }, [api, receive, ticket])
 
   // Restore only this browser's interrupted request automatically. The server remains
   // authoritative for history on other devices. No resume path can submit a new edit.
@@ -137,12 +149,22 @@ export function usePortraits(scope: string, { fail, notify }: Feedback) {
     restoring.current = ticket.id
     void retrieve(ticket)
       .then(() => notify('Your portrait is ready in Saved.'))
-      .catch(error => { forget(ticket.id); fail(message(error)) })
+      .catch(error => {
+        if (error instanceof RequestError && (error.status === 0 || error.status === 408 ||
+            error.status === 429 || error.status >= 500)) {
+          // Keep the ticket for the next status poll. Only the download is retried.
+          notify('Your portrait is saved. Retrying the download…')
+          return
+        }
+        forget(ticket.id)
+        fail(message(error))
+      })
       .finally(() => { restoring.current = '' })
   }, [ticket, sending, loaded, account, job, photos, retrieve, fail, notify, forget])
 
   async function generate(scene: number, hour: number, first: Photo, second: Photo | null, candid: boolean) {
     if (lock.current || blocked || !active.current) return
+    if (navigator.onLine === false) return offline()
     const id = crypto.randomUUID()
     const meta: Ticket = {id, scene, minute: Math.round(hour * 60), source: first.id, created: Date.now()}
     lock.current = true

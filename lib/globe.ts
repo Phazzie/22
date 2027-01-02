@@ -327,3 +327,14 @@ export function drawGlobe(canvas:HTMLCanvasElement,photo:Photo,hour:number,phase
   snowfall(c,phase,clamp(motion));
   c.restore();
 }
+
+export async function decode(url: string) {
+  const image = new Image()
+  image.src = url
+  try {
+    await image.decode()
+  } catch {
+    throw Error('Couldn’t open that picture. Try another photo or scene.')
+  }
+  return image
+}

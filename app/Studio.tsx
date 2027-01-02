@@ -192,9 +192,14 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
       notify('Saved on this device.')
     })
   }
-  const eligible = !!account && maySubmit(!!source, true, account.connected && !account.paused, blocked, account.available, account.price)
+  const eligible = navigator.onLine !== false && !!account &&
+    maySubmit(!!source, true, account.connected && !account.paused, blocked, account.available, account.price)
   function generate() {
     if (!eligible || !source) return
+    if (navigator.onLine === false) {
+      fail('You’re offline. Reconnect to continue.')
+      return
+    }
     setTab('All')
     open('saved')
     void studio.generate(scene, hour, source, extra, candid).catch(handle)

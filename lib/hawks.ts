@@ -1,10 +1,14 @@
-import { decode } from './compose'
+import { decode } from './globe'
 
 export const hawksLines = ['Kari MFing Morrison', 'was a hawk!'] as const
 
 // Only the clean, unlettered portrait is passed here. Never stamp a saved export.
 export async function hawksPoster(data:string):Promise<string> {
-  const photo = await decode(data)
+  return hawksCanvas(await decode(data),'poster').toDataURL('image/jpeg', .96)
+}
+
+export function hawksCanvas(photo:HTMLImageElement, layout:'poster'|'globe') {
+  const globe = layout==='globe'
   const canvas = document.createElement('canvas')
   canvas.width = photo.naturalWidth
   canvas.height = photo.naturalHeight
@@ -12,13 +16,17 @@ export async function hawksPoster(data:string):Promise<string> {
   if (!ctx) throw new Error('Couldn’t prepare the hockey poster. Try the clean photo.')
   ctx.drawImage(photo, 0, 0)
   ctx.scale(canvas.width / 1024, canvas.height / 1024)
-  const fade = ctx.createLinearGradient(0, 673, 0, 1024)
+  // The globe receives the already-lettered square. Cover the old lettering
+  // before placing a smaller ribbon above the curved glass and chrome foot.
+  const start = globe ? 602 : 673
+  const fade = ctx.createLinearGradient(0, start, 0, globe ? 737 : 1024)
   fade.addColorStop(0, 'rgba(10,9,14,0)')
-  fade.addColorStop(.42, 'rgba(10,9,14,.76)')
+  if (!globe) fade.addColorStop(.42, 'rgba(10,9,14,.76)')
   fade.addColorStop(1, '#09090e')
   ctx.fillStyle = fade
-  ctx.fillRect(0, 673, 1024, 351)
-  ctx.translate(512, 887)
+  ctx.fillRect(0, start, 1024, 1024-start)
+  ctx.translate(512, globe ? 782 : 887)
+  if (globe) ctx.scale(.79,.79)
   ctx.rotate(-.035)
   ctx.transform(1,0,-.075,1,0,0)
   ctx.textAlign = 'center'
@@ -56,5 +64,5 @@ export async function hawksPoster(data:string):Promise<string> {
   }
   title(hawksLines[0], -100, 866, 82, cream, '#350e15')
   title(hawksLines[1], -9, 572, 90, '#cf172b', cream)
-  return canvas.toDataURL('image/jpeg', .96)
+  return canvas
 }

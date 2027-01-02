@@ -62,6 +62,10 @@ async function runLocal(t) {
     const jobs = state.jobs.filter(j=>j.scope===profile.scope)
     if (req.method === 'GET') {
       if (url.searchParams.has('id')) {
+        if (state.failOneRetrieval) {
+          state.failOneRetrieval=false
+          return privateJSON({error:'Temporary portrait download failure.'},503)
+        }
         const item = jobs.find(j=>j.id === url.searchParams.get('id') && j.state==='done')
         return item ? privateJSON({id:item.id,data:state.result}) : privateJSON({},404)
       }
@@ -187,7 +191,7 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   assert.equal(await page.locator('.sceneName').innerText(),'Moonlit meadow')
   assert.equal(await page.locator('.clock').innerText(),'22:22')
   await page.waitForFunction(()=>document.querySelector('canvas').style.opacity==='1')
-  for (const [width,height] of [[320,568],[360,640],[393,852],[412,915]]) {
+  for (const [width,height] of [[320,568],[360,640],[393,852],[412,915],[640,360],[852,393]]) {
     await page.setViewportSize({width,height})
     await fit('Home '+width)
     const box=await page.locator('footer').boundingBox()
@@ -236,6 +240,14 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   await tap('Mean Girls')
   await tap('Sunset')
   assert.equal(await page.locator('.clock').innerText(),'18:00')
+  for(const [bytes,warning] of [[Buffer.alloc(0),/photo is empty/],[Buffer.from('bad image'),/can’t open that photo/]]) {
+    const waiting=page.waitForEvent('filechooser')
+    await tap('Camera')
+    await (await waiting).setFiles({name:'bad.jpg',mimeType:'image/jpeg',buffer:bytes})
+    await page.getByText(warning).waitFor()
+    await tap('Dismiss')
+    assert.equal(state.calls.length,0)
+  }
   assert.equal(await upload(btn('Camera')),'user')
   await tap('Set the hour')
   await fit('Review')
@@ -246,6 +258,15 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   assert.deepEqual(await page.getByAltText('Original photo').evaluate(img=>[img.naturalWidth,img.naturalHeight]),[512,1024])
   await tap('Save for reuse')
   await btn('Saved',dialog).waitFor()
+  await page.locator('button.primary:enabled').waitFor()
+  await context.setOffline(true)
+  await page.getByText(/offline/i).waitFor()
+  assert.ok(await btn('Generate photo').isDisabled())
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('22:22.pending.'))),false)
+  await context.setOffline(false)
+  await page.getByText(/reserved per photo/).waitFor()
+  assert.ok(await btn('Generate photo').isEnabled())
+  assert.equal(state.calls.length,0)
   await tap('Second photo · optional')
   assert.equal(await upload(btn('Photo library',dialog),true),null)
   await tap('Candid')
@@ -320,9 +341,11 @@ test('private Android workflow in Chromium with synthetic camera, scene and stud
   assert.deepEqual(state.calls[2].photos,[first])
   await page.reload()
   await btn('Check progress').waitFor()
+  state.failOneRetrieval=true
   state.jobs.at(-1).state='done'
   await tap('Check progress')
-  await portrait.waitFor()
+  await page.waitForFunction(()=>document.querySelector('.thumbs img[alt="Mean Girls AI portrait"]'),undefined,{timeout:22000})
+  assert.equal(state.failOneRetrieval,false)
   await portrait.click()
   await tap('Original')
   assert.equal(await page.locator('.hero').getAttribute('src'),first)
