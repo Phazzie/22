@@ -4,15 +4,15 @@ An invitation-only Android photo studio. Choose a scene in the globe, set the ho
 
 ## The scene library
 
-The library has 61 active scenes. Start Friends at the London wedding marked PICK ME!!!. Each successful portrait unlocks the next episode. Other shelves, searches, globe navigation and shuffle omit locked episodes. Each new episode shows a clue until the finished portrait reveals its caption. Replays stay available. The next-episode button opens photo selection or review. Only Generate photo can start a paid edit.
+The library has 62 active scenes. Start Friends at the London wedding marked PICK ME!!!. Each successful portrait unlocks the next episode. Other shelves, searches, globe navigation and shuffle omit locked episodes. Each new episode shows a clue until the finished portrait reveals its caption. Replays stay available. The next-episode button opens photo selection or review. Only Generate photo can start a paid edit.
 
 Progress is scoped to the guest or owner in the private gallery. The first unfinished entry in friendsScenes is the next one. Past successes count when the earlier episodes are finished. The database checks all prerequisites again at reservation time. Deleting a finished portrait retains credit. Failed, pending, uncertain and reviewed attempts cannot earn credit.
 
 Search for Pearl Harbor to choose officer of the deck or anti-aircraft gunner. Both are fictional portraits. The Notebook places Kari on the dock as the recipient of Noah’s letters.
 
-For 40 pop culture scenes, Poster typesets a local version of the portrait with the lines from lib/lines.ts. Clean gives the untouched AI result, Globe fits the caption inside the glass, and Original shows the source when available. The original Hawks treatment is unchanged. Saving or switching formats does not reserve a new edit.
+For 41 pop culture scenes, Poster typesets a local version of the portrait with the lines from lib/lines.ts. Clean gives the untouched AI result, Globe fits the caption inside the glass, and Original shows the source when available. The original Hawks treatment is unchanged. Saving or switching formats does not reserve a new edit.
 
-Permanent scene IDs run from 0 through 68. Eight generic scenes are retired from selection. Old jobs retain their IDs, captions and access to saved results. To upgrade a deployment apply the jobs constraint, removed_success column and studio22 RPC from db/studio.sql before releasing the new client. Full photos and 320px previews for IDs 36–68 are sealed separately under plates with labels scene/ID and preview/ID. Only authenticated requests can read those assets. The old preview table only covers IDs 0–35.
+Permanent scene IDs run from 0 through 69. Eight generic scenes are retired from selection. Old jobs retain their IDs, captions and access to saved results. To upgrade a deployment apply the jobs constraint, removed_success column and studio22 RPC from db/studio.sql before releasing the new client. Full photos and 320px previews for IDs 36–68 are sealed separately under plates with labels scene/ID and preview/ID. Scene 69 uses the same sealed assets in the private artwork store as s69 and t69. Apply db/launch.sql and provision the matching two sealed objects in the same transaction. Only authenticated requests can read those assets. The old preview table only covers IDs 0–35.
 
 ## Lower-memory phones
 
@@ -20,7 +20,7 @@ On phones reporting up to 4 GB of memory, Android phones without a memory estima
 
 ## Motion effects
 
-Open any finished AI portrait, including a previously saved one, and choose **Make it move**. Orbit, Marker, Nova and Kari cash use the existing 1024-square image entirely on the device. Drag the time control to download a full-resolution PNG of any moment, or make a seven-second silent video at 24 fps. Chrome uses WebCodecs and prefers H.264 MP4, with VP8 WebM as a fallback. A compatible native share sheet adds Share video. Keep the app visible while exporting.
+On an eligible finished portrait, including previously saved results, choose **Make it move**. Scream is a still-only scene. Heist, Slot 22, Rip, Rain, Tape, Contact, Orbit, Marker, Nova and Kari cash use the 1024-square image on the device. Rip uses a two-color print until the user explicitly chooses to include an available original. Leaving Rip clears this choice. Drag the time control to download a full-resolution PNG of any moment, or make a seven-second silent video at 24 fps. Chrome uses WebCodecs and prefers H.264 MP4, with VP8 WebM as a fallback. A compatible native share sheet adds Share video. Keep the app visible while exporting.
 
 The effects module loads on demand. Reduced motion starts on a still, and leaving the editor cancels work and releases its buffers. The animation, selected frame and video never replace the gallery record. Save files to keep them outside the editor. No new generation, upload, server job or allowance reservation is involved.
 

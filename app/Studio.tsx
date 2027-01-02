@@ -101,7 +101,6 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
   const clue = scene===nextFriend ? friendsClues[scene] : undefined
   const sceneTitle = clue ? friendsTitle(scene) : scenes[scene][0]
   const previewNote = clue?.[1] ?? sceneNotes[scene]
-  const posterNote = tagline(scene) && <div className="printLine"><b>Poster</b> {clue ? 'Caption revealed on your portrait.' : tagline(scene)}</div>
   // Keep only the requested rendition beside the clean source. Switching back
   // recreates the overlay locally at full size without another model request.
   useEffect(()=>{
@@ -418,7 +417,6 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               <div className="lookTitle"><h3>{sceneTitle}</h3><button onClick={pop('scenes')}>Change scene</button></div>
               <img key={scene} src={backdrop(scene)} alt="Selected scene"/>
               <p>{previewNote}</p>
-              {posterNote}
             </section>}
           <div className="photoActions">
             {!second && <p>Choose a solo photo. You’ll review it before the AI puts you in the scene.</p>}
@@ -442,7 +440,6 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               </div>
               <h3>{sceneTitle}</h3>
               <p>{previewNote}</p>
-              {posterNote}
             </section>
             <div className="summary"><span>{clockText(hour)} · {lightFor(hour)}</span>
               <button aria-expanded={timeOpen} onClick={() => setTimeOpen(!timeOpen)}>{timeOpen ? 'Done' : 'Change time'}</button>
@@ -459,7 +456,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
               <button aria-pressed={candid} onClick={() => setCandid(true)}>Candid</button>
             </div>
             <p className="note">{candid ? 'Allow a natural change of pose and expression.' : 'Use your first photo’s angle and expression.'} AI can change your features or build.</p>
-            {!clue && <details className="direction"><summary>Scene details</summary><p>{scenes[scene][1]}</p></details>}
+            {!clue && !lines[scene] && scene!==35 && <details className="direction"><summary>Scene details</summary><p>{scenes[scene][1]}</p></details>}
           </div>
           <div className="confirm22">
             {blocked ? <button className="primary" onClick={progress}>{pending ? 'Check progress' : 'Review request in Saved'}</button> : <>
@@ -510,7 +507,7 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
           <p className="note">Your saved photos and favorites stay on this device. AI portraits also have a private server copy.</p>
         </>}
         {panel === 'fx' && result?.kind==='result' &&
-          <Suspense fallback={<p role="status">Opening effects…</p>}><MotionStudio data={format==='poster' && print ? print : result.data}/></Suspense>}
+          <Suspense fallback={<p role="status">Opening effects…</p>}><MotionStudio data={format==='poster' && print ? print : result.data} original={original?.data}/></Suspense>}
         {panel === 'detail' && result && <>
           {warning && <p role="status">{warning}</p>}
           <img className="hero" alt="Selected photo" aria-description={format==='poster'||format==='globe'?tagline(result.scene):undefined} src={format === 'original' && original ? original.data : out || result.data}/>
@@ -533,9 +530,9 @@ export default function Studio({scope,replay}: {scope:string,replay:()=>void}) {
                 <span><small>Next Friends scene · {friends.step+1} of {friendsScenes.length}</small>{friendsClues[nextFriend]![0]}</span>
                 <ChevronRight aria-hidden/>
               </button>)}
-          {result.kind==='result' && format!=='original' &&
+          {result.kind==='result' && result.scene!==69 && format!=='original' &&
             <button aria-label="Make it move" className="motionLaunch" disabled={format==='poster' && !print} onClick={pop('fx')}>
-              <Clapperboard size={21}/>Make it move <span>7s video</span><ChevronRight size={18}/>
+              <Clapperboard size={21}/>Make it move <span>10 effects</span><ChevronRight size={18}/>
             </button>}
           {format==='poster' && !print && <p role="status">Preparing poster…</p>}
           {format === 'globe' && !globe && <p role="status">Preparing globe…</p>}

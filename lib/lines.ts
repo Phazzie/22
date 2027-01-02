@@ -41,7 +41,8 @@ export const lines: Readonly<Partial<Record<number,Billing>>> = {
   65:['Lucas said, “It’s you.”','Kari made him point.','varsity'],
   66:['“I wrote you 365 letters.”','“Allie, I’m talking to Kari.”','screen'],
   67:['Kari MFing Morrison','has the deck and the conn.','screen'],
-  68:['They told Kari to take cover.','She gave it instead.','screen']
+  68:['They told Kari to take cover.','She gave it instead.','screen'],
+  69:['Kari called.','“Mom? It’s her again.”','screen']
 }
 
 export function tagline(id:number) {

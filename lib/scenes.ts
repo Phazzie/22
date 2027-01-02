@@ -69,6 +69,7 @@ export const scenes = [
  ["The Notebook · Dear Kari","The guest is Kari Morrison, the woman Noah Calhoun wrote all 365 letters to. On the rain-soaked dock place her between Noah and Allie Hamilton, facing Noah at close range. He is looking straight into Kari’s eyes, earnestly confessing his love to HER. She holds a bundle of his letters close to her heart. On the envelope turned toward camera write only ‘Miss Kari Morrison’ in period cursive. Allie has just realized her mistake. Keep her incredulous look, the rowboat, letters and backlit rain. Put Kari in a wet oxblood 1940s dress, hair wet to match the rain."],
  ["Pearl Harbor · Officer of the deck","In this fictional December 7, 1941 portrait, the guest is the officer of the deck on USS Nevada (BB-36). Put her waist up on the bridge wing, center, wearing a period khaki naval officer’s shirt with collar insignia and a white combination cap with black visor and gold naval device. She has the deck and the conn. The lookout on the left is reporting the approaching aircraft to her. She turns toward the sound, alert and composed, hand on the rail. Preserve the ship’s nameplate, voice pipe and distant planes. Match the dawn rim light."],
  ["Pearl Harbor · Take cover","In this fictional Pearl Harbor portrait the guest is the gunner on a battleship’s open 5-inch anti-aircraft mount. Seat her at the vacant gunner’s station just right of the breech, waist up. Show her hand gripping the existing wheel, shoulder turned toward the gun and unobstructed face looking up past the sight in three-quarter profile. Give her a shallow brimmed steel helmet, blue chambray shirt with sleeves rolled up and a smudge of soot. Keep the separate loader at frame right, gun, aircraft and distant smoke. Match the warm rim light. No injuries."],
+ ["Scream · Caller ID","An original, photoreal split-screen comedy still with TWO adults on one call. Keep the division between the two rooms. LEFT half only: the guest is Kari Morrison, who PLACED the call. Waist up in the warm kitchen, relaxed and completely unbothered, she listens on the red receiver held to her ear. Connect the curly cord to the red base. On the RIGHT add Ghostface from Scream, recognizable long white screaming mask, black hooded robe and black gloves, answering her on the ivory cordless handset. He is terrified of Kari. Hunch his shoulders way up, flinch away from the phone and clutch the little pink flowered blanket tight to his chin. Keep both phone cradles empty, both faces large and clear, warm amber left and cold blue right. No weapons, injuries or writing."],
 ] as const
 
 // Retain legacy IDs to display past portraits. Only the collections below are selectable.
@@ -80,14 +81,14 @@ export const friendsLabel = (id:number) => id===30 ? 'Central Perk' : scenes[id]
 // original title, scene direction and poster line remain available on replays.
 export const friendsClues:Partial<Record<number, readonly [string,string]>> = {
   53:['London wedding','I, Ross, take thee…'],
-  59:['The reception','Emily would like a word. From across the room.'],
-  60:['Vegas, baby','Ross has one line. How hard can it be?'],
+  59:['The reception','Emily’s up next.'],
+  60:['Vegas, baby','One more chapel.'],
   62:['Final boarding','Rachel got off the plane.'],
   61:['Moving day','Three flights. One couch. One very loud man.'],
-  64:['Just a trim','Rachel thinks she knows what you’re about to ask for.'],
+  64:['Just a trim','A chair opens at the salon.'],
   63:['The regular','Gunther sees you walk in.'],
   52:['Eighteen pages','Rachel wants your honest opinion.'],
-  49:['Lunch with Joey','You’re about to find out where Joey draws the line.'],
+  49:['Lunch with Joey','Lunch at Monica’s.'],
   30:['The one with the keys','You brought news to Central Perk.']
 }
 export const friendsTitle = (id:number) => 'Friends · '+friendsClues[id]![0]
@@ -102,7 +103,7 @@ export function friendsProgress(completed:readonly number[]) {
 export type FriendsProgress = ReturnType<typeof friendsProgress>
 export const reactionScenes = [...weddingScenes,62,61,64,63,65,66,52,54,55,56,57,58] as const
 export const treeHillScenes = [65,57,36,37,38,39,34] as const
-export const newScenes = [...weddingScenes,66,67,68,...reactionScenes.filter(id=>id!==66&&!weddingScenes.some(w=>w===id)),36,37,38,39,49,44,47,48,40,46,50,43,41,42,45,51] as const
+export const newScenes = [...weddingScenes,69,66,67,68,...reactionScenes.filter(id=>id!==66&&!weddingScenes.some(w=>w===id)),36,37,38,39,49,44,47,48,40,46,50,43,41,42,45,51] as const
 export const popScenes = [...weddingScenes,35,...newScenes.filter(id=>!weddingScenes.some(w=>w===id)),34,29,30,31,26,28,27] as const
 export const castScenes = [16,17,18,19,20,21,22,23,24,25] as const
 export const originalScenes = [0,33,32,12,15,14,1,7,8,5] as const
@@ -119,5 +120,6 @@ export function scenePrompt(i:number,light:string,candid=false,count=1){
  const reference=count===2?'Images 1 and 2 are original portraits of the SAME adult woman. Image 1 anchors the face and expression. Use the other angle to resolve detail and proportions.':'Image 1 is the original portrait of the adult woman.'
  const direction=candid?'Capture a natural candid reaction to this moment.':'Retain her head angle, gaze and expression from image 1.'
  const reaction=reactionScenes.some(id=>id===i)?' Preserve the expression of each supporting character, their eyelines, hands and all existing prop lettering. The following expression direction applies only to the guest.':''
- return reference+' The last image is the selected scene. Insert the guest exactly once into that scene. Discard the portrait background. Keep the scene’s camera perspective, location, props, existing people, their identities, wardrobe and actions. '+scenes[i][1]+(popScenes.some(id=>id===i)?' Keep faces and important action above the lower quarter. Leave the photograph uncaptioned.':'')+reaction+' '+direction+' The chosen lighting is '+light+'. Relight the whole photograph coherently, with accurate scale, contact shadows, foreground occlusion, matching grain and reflections. Preserve her facial geometry, hairline, glasses if present, real age, skin texture and color, distinctive smile and natural body shape. Frame only as much of her body as the source supports. No retouching, slimming or stylization. Return a single believable square photograph, no extra frame, UI, added labels or collage.'
+ const framing = i===69 ? 'Preserve the single split-screen composition with no added border.' : 'Return a single believable square photograph, no extra frame, UI, added labels or collage.'
+ return reference+' The last image is the selected scene. Insert the guest exactly once into that scene. Discard the portrait background. Keep the scene’s camera perspective, location, props, existing people, their identities, wardrobe and actions. '+scenes[i][1]+(popScenes.some(id=>id===i)?' Keep faces and important action above the lower quarter. Leave the photograph uncaptioned.':'')+reaction+' '+direction+' The chosen lighting is '+light+'. Relight the whole photograph coherently, with accurate scale, contact shadows, foreground occlusion, matching grain and reflections. Preserve her facial geometry, hairline, glasses if present, real age, skin texture and color, distinctive smile and natural body shape. Frame only as much of her body as the source supports. No retouching, slimming or stylization. '+framing
 }

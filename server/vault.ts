@@ -5,9 +5,9 @@ import wraps from './wraps.json' with {type:'json'}
 import {scenes} from '../lib/scenes.js'
 import {readSession} from './auth.js'
 
-export const launchSceneIds=[30,34,35]
-// Older previews remain in private storage. New ones travel with their plates.
-export const bundledPreviewPath=(id:number)=>id>=36?process.cwd()+'/plates/thumb-'+id+'.bin':null
+export const launchSceneIds=[30,34,35,69]
+// Caller ID uses the private artwork store for both resolutions.
+export const bundledPreviewPath=(id:number)=>id>=36&&id!==69?process.cwd()+'/plates/thumb-'+id+'.bin':null
 
 function derive(label:string, secret:string) {
   return createHash('sha256').update('22:22/v1/'+label+'/'+secret).digest()
@@ -36,7 +36,8 @@ export function vault(request:Request) {
     async preview(id:number) {
       if(!Number.isSafeInteger(id)||!scenes[id]) throw Error('Invalid scene')
       const file=bundledPreviewPath(id)
-      const data=file?await readFile(file):await previewBytes(packed.subarray(32).toString('base64url'),id)
+      const proof=packed.subarray(32).toString('base64url')
+      const data=file ? await readFile(file) : id===69 ? await launchArt(proof,'t69') : await previewBytes(proof,id)
       return unseal(data,packed.subarray(0,32),'preview/'+id)
     },
     async scene(i:number|string) {

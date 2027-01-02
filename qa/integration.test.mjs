@@ -116,17 +116,30 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
   process.chdir(scratch)
   await mkdir('plates')
   await writeFile('plates/29.bin',seal(plate,plateKey,'scene/29'))
-  for(let id=0;id<=68;id++){
-    if([29,30,34,35].includes(id))continue
+  for(let id=0;id<=69;id++){
+    if([29,30,34,35,69].includes(id))continue
     await writeFile('plates/'+id+'.bin',seal(sample(id),plateKey,'scene/'+id))
     if(id>=36)await writeFile('plates/thumb-'+id+'.bin',seal(sample(id,true),plateKey,'preview/'+id))
   }
-  await db.exec(await readFile(relative('db/launch.sql'),'utf8'))
+  // Exercise the real launch RPC with synthetic encrypted assets and their matching hashes.
+  let launch=await readFile(relative('db/launch.sql'),'utf8')
+  const inventory=JSON.parse(await readFile(relative('qa/scene-inventory.json'),'utf8'))
   const remote=new Map()
-  for(const id of [30,34,35]){
-    const sealed=seal(plate,plateKey,'scene/'+id).toString('base64')
-    remote.set('s'+id,sealed)
+  for(const slug of ['checkpoint','star','coffee','juice','hawks'])remote.set(slug,randomBytes(900).toString('base64'))
+  for(const slug of ['s30','s34','s35','s69','t69']){
+    const id=Number(slug.slice(1)),thumb=slug[0]==='t'
+    const sealed=seal(id===69?sample(id,thumb):plate,plateKey,(thumb?'preview/':'scene/')+id)
+    launch=launch.replace(thumb?inventory[id].previewHash:inventory[id].fileHash,hash(sealed).toString('hex'))
+    // Base64 whitespace keeps tiny test WebPs above the database's minimum text length.
+    remote.set(slug,sealed.toString('base64').padEnd(1000))
   }
+  await db.exec(launch)
+  const putArt=slug=>db.query('insert into studio.launch_art(slug,sealed) values ($1,$2)',[slug,remote.get(slug)])
+  for(const slug of remote.keys())await putArt(slug)
+  const launchRPC=async(sql,args=[])=>db.transaction(async tx=>{
+    await tx.exec('set local role anon')
+    return Response.json((await tx.query(sql,args)).rows[0].value)
+  })
   process.env.OPENAI_API_KEY = 'test-provider'
   const guest = await signIn('guest')
   const owner = await signIn('owner')
@@ -140,7 +153,8 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     if(url.startsWith('https://api.openai.com/v1/models/') && options.headers.Authorization==='Bearer test-provider'){
       return Response.json({id:url.split('/').at(-1)})
     }
-    if([rpcURL+'studio22_health',rpcURL+'studio22_launch_ready'].includes(url)&&options.headers.apikey==='test-project')return Response.json(true)
+    if(url===rpcURL+'studio22_health'&&options.headers.apikey==='test-project')return Response.json(true)
+    if(url===rpcURL+'studio22_launch_ready'&&options.headers.apikey==='test-project')return launchRPC('select public.studio22_launch_ready() as value')
     if(url===rpcURL+'studio22_preview'&&options.headers.apikey==='test-project'){
       const {proof,scene_number:id}=JSON.parse(options.body)
       if(!Object.values(proofs).includes(proof)||id>=36)return Response.json(null)
@@ -152,8 +166,7 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     }
     if (url===rpcURL+'studio22_art' && options.headers.apikey==='test-project') {
       const {proof,slug}=JSON.parse(options.body)
-      if(!Object.values(proofs).includes(proof))return Response.json(null)
-      return Response.json(remote.get(slug)??null)
+      return launchRPC('select public.studio22_art($1,$2) as value',[proof,slug])
     }
     if (url===rpcURL+'studio22' && options.headers.apikey==='test-project') {
       const {proof,op,args} = JSON.parse(options.body)
@@ -209,7 +222,7 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     await rm('plates/31.bin')
     try { await send(guest,{...edit(),scene:31},503) }
     finally { await writeFile('plates/31.bin',seal(sample(31),plateKey,'scene/31')) }
-    await send(guest,{...edit(),scene:69},400)
+    await send(guest,{...edit(),scene:70},400)
     await send(guest,{...edit(),confirmed:false},400)
     await send(guest,{...edit(),photos:[photos[0],photos[0]]},400)
     await send(guest,{...edit(),photos:['data:image/jpeg;base64,bad']},400)
@@ -312,13 +325,67 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     assert.equal(view.available,180)
     assert.equal(edits.length,4)
   })
+  await t.test('upgrading from ID 68 admits Scream without requiring or unlocking any Friends episode',async()=>{
+    await reset()
+    await db.exec(`
+      alter table studio.jobs drop constraint jobs_scene_check;
+      alter table studio.jobs add constraint jobs_scene_check check(scene between 0 and 68);`)
+    const prior=await complete(guest,68)
+    const before=await status(guest)
+    await db.exec(await readFile(relative('db/studio.sql'),'utf8'))
+    assert.deepEqual(await status(guest),before)
+    const scream=await complete(guest,69)
+    assert.match(edits.at(-1).prompt,/Ghostface/i)
+    assert.ok(edits.at(-1).prompt.includes(scenes[69][1]))
+    assert.equal(edits.at(-1).images.at(-1).image_url,'data:image/webp;base64,'+sample(69).toString('base64'))
+    assert.deepEqual(await retrieve(guest,scream.id),{id:scream.id,data:prefix+output})
+    await retrieve(owner,scream.id,404)
+    assert.deepEqual(await retrieve(guest,prior.id),{id:prior.id,data:prefix+output})
+    assert.deepEqual((await status(guest)).completedFriends,[])
+    await send(guest,{...edit(),scene:59},409)
+    assert.equal((await status(guest)).available,190)
+    assert.equal(edits.length,2)
+  })
+  await t.test('Scream uses separate private full and preview RPC assets and fails closed if either is missing or swapped',async()=>{
+    await reset()
+    const check=()=>health.fetch(new Request(origin+'/api/status'))
+    assert.equal((await check()).status,200)
+    for(const [path,slug,expected] of [['/sets/69.webp','s69',sample(69)],['/api/scene?thumb=69','t69',sample(69,true)]]){
+      const load=headers=>scene.fetch(new Request(origin+path,{headers}))
+      assert.equal((await load()).status,401)
+      for(const headers of [guest,owner]){
+        const res=await load(headers)
+        assert.equal(res.status,200)
+        assert.match(res.headers.get('cache-control'),/private, no-store/)
+        assert.deepEqual(Buffer.from(await res.arrayBuffer()),expected)
+      }
+      await db.query('delete from studio.launch_art where slug=$1',[slug])
+      try{
+        assert.equal((await load(guest)).status,503)
+        assert.equal((await check()).status,503)
+        if(slug==='s69'){
+          const before=await status(guest)
+          await send(guest,{...edit(),scene:69},503)
+          assert.deepEqual(await status(guest),before)
+          assert.equal(edits.length,0)
+        }
+        await db.query('insert into studio.launch_art(slug,sealed) values ($1,$2)',[slug,remote.get(slug==='s69'?'t69':'s69')])
+        assert.equal((await load(guest)).status,503)
+        assert.equal((await check()).status,503)
+      }finally{
+        await db.query('delete from studio.launch_art where slug=$1',[slug])
+        await putArt(slug)
+      }
+      assert.equal((await check()).status,200)
+    }
+  })
   await t.test('all 33 bundled previews serve privately with their own plate, correct prompt and stable ID',async()=>{
     await reset()
     const load=async(path,headers)=>scene.fetch(new Request(origin+path,{headers}))
     const legacy=await load('/api/scene?thumb=35',guest)
     assert.deepEqual(Buffer.from(await legacy.arrayBuffer()),sample(35,true))
     assert.equal((await load('/api/scene?thumb=36')).status,401)
-    assert.equal((await load('/api/scene?thumb=69',guest)).status,404)
+    assert.equal((await load('/api/scene?thumb=70',guest)).status,404)
     const bundled=Array.from({length:33},(_,i)=>36+i)
     for(const id of [...friendsScenes.filter(id=>id>=36),...bundled.filter(id=>!friendsScenes.includes(id))]){
       const full=sample(id),thumb=sample(id,true)
@@ -349,7 +416,7 @@ test('private portrait workflow through the HTTP handlers and Postgres', async t
     const res=await check()
     assert.equal(res.status,200)
     const {scenes,visible,files,bundledPreviews}=await res.json()
-    assert.deepEqual([scenes,visible,files,bundledPreviews],[69,61,69,33])
+    assert.deepEqual([scenes,visible,files,bundledPreviews],[70,62,70,33])
     for(const id of [51,58,66,67,68]){
       const path='plates/thumb-'+id+'.bin'
       await rm(path)

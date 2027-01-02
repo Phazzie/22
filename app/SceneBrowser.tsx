@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { Check, Search, Shuffle, X, LockKeyhole, ChevronRight } from 'lucide-react'
-import { tagline } from '../lib/lines'
 import { browseOrder, popScenes, scenes, treeHillScenes, newScenes, reactionScenes, friendsScenes, friendsLabel, friendsClues, friendsTitle, type FriendsProgress } from '../lib/scenes'
 import { sceneNotes } from '../lib/sceneNotes'
-import { hawksLines } from '../lib/hawks'
 import ScenePreview from './ScenePreview'
 import './sceneBrowser.css'
 
@@ -21,27 +19,28 @@ const shelves: Record<string, readonly number[]> = {
 }
 const aliases: Record<number,string> = {
   1:'Christmas Rudolph', 12:'Christmas Rudolph', 17:'Hallmark Christmas',
-  20:'snow globe snowglobe', 28:'MTV', 29:'BSB', 32:'Christmas', 34:'OTH basketball',
-  35:'hockey Hawks Kari Morrison', 37:'Bro’s fashion receipt dress',38:'basketball championship',
-  40:'Reese Witherspoon',41:'Hilary Duff Rome Italy',43:'Mia Genovia',44:'Freddie Prinze red dress',
-  45:'Melissa Joan Hart',46:'Halloween',47:'Jack Rose ship',48:'BSB Backstreet’s back Halloween',
-  49:'food Joey Rachel',50:'DMV jeep',51:'Christmas Jingle Bell Rock',
+  18:'bride groom',20:'snow globe snowglobe',21:'angel',23:'alien',24:'angel devil',25:'mustache', 28:'MTV', 29:'BSB', 32:'Christmas', 34:'OTH basketball',
+  35:'hockey Hawks Kari Morrison', 37:'Bro’s fashion receipt dress Brooke Victoria',38:'basketball championship',
+  40:'Reese Witherspoon Chutney',41:'Hilary Duff Rome Italy',43:'Mia Genovia',44:'Freddie Prinze red dress',
+  45:'Melissa Joan Hart Sabrina',46:'Halloween Sanderson sisters black flame candle',47:'Jack Rose ship',48:'BSB Backstreet’s back Halloween Howie Nick',
+  30:'Joey Rachel Central Perk',49:'food Joey Rachel',50:'DMV jeep',51:'Christmas Jingle Bell Rock',
   52:'Friends Jennifer Aniston Rachel Ross breakup letter 18 pages marker',
   53:'Friends Jennifer Aniston Rachel Ross Emily London vows bride wedding',
   54:'Gretchen Weiners Wieners Regina Christmas candy canes Damian',
   55:'boy band BSB NSYNC Justin Timberlake CD album autographs AJ Nick',
   56:'Alaia dress dryer Cher Dionne Beverly Hills',57:'boutique Brooke Peyton',58:'Andy Miranda blue cerulean Meryl Streep',
-  59:'London wedding bride Emily bouquet toss',60:'wedding married Las Vegas chapel ink mustache',
-  61:'moving stairs pivot sofa',62:'finale France plane flight job airport Louis Vuitton',
-  63:'waitlist coffee sofa buzzer Gunther',64:'salon cut Monica hairstyle the Rachel',
+  59:'Rachel London wedding bride Emily bouquet toss',60:'Rachel wedding married Las Vegas chapel ink mustache',
+  61:'moving stairs pivot sofa',62:'Rachel finale France plane flight job airport Louis Vuitton',
+  63:'Rachel waitlist coffee sofa buzzer Gunther',64:'Rachel salon cut Monica hairstyle the Rachel',
   65:'basketball state championship Lucas Scott Peyton Brooke',66:'the notebook mail rain allie love letters dock',
-  67:'Pearl Harbor navy OOD bridge Nevada battleship BB36',68:'Pearl Harbor AA turret gunner navy battleship'
+  67:'Pearl Harbor navy OOD bridge Nevada battleship BB36',68:'Pearl Harbor AA turret gunner navy battleship',
+  69:'Scream Woodsboro Ghostface Sidney Prescott phone horror Halloween'
 }
 function normalize(text:string) {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 }
-const index = scenes.map(([title, prompt], id) =>
-  normalize([title, sceneNotes[id], aliases[id],treeHillScenes.some(i=>i===id)?'OTH':'',reactionScenes.some(i=>i===id)?'reactions':'',tagline(id),prompt].join(' ')).split(' ')
+const index = scenes.map(([title], id) =>
+  normalize([title, sceneNotes[id], aliases[id],treeHillScenes.some(i=>i===id)?'OTH':'',reactionScenes.some(i=>i===id)?'reactions':''].join(' ')).split(' ')
 )
 // Keep the list in memory for Back, and clear it on sign-out or account change.
 const initial = { filter:'All', query:'' }
@@ -124,14 +123,14 @@ export default function SceneBrowser({ scene, friends, onPick, onShuffle }:Props
         </button>
         const clue = id===next ? friendsClues[id] : undefined
         return <button type="button" key={id} aria-label={clue?friendsTitle(id):scenes[id][0]} aria-pressed={selected}
-          aria-describedby={id===35?'hawks-example':tagline(id)?'line-'+id:undefined}
+          aria-describedby={id===35?'hawks-example':wedding||clue?'line-'+id:undefined}
           onClick={()=>onPick(id)} className={(selected?'active ':'')+(id===35?'sceneHawks':wedding?'sceneWedding':'sceneTile')}>
           {wedding ? <>
             <ScenePreview id={id}/>
             <span className="weddingCopy" id={'line-'+id}>
               <b>PICK ME!!!</b>
               <strong>Friends · London wedding</strong>
-              <em>{clue?.[1] ?? tagline(id)}</em>
+              <em>{friendsClues[53]![1]}</em>
               <small>{done?'✓ Complete · Replay':'Unlock the series'} <ChevronRight size={15}/></small>
             </span>
           </> : id===35 ? <>
@@ -139,7 +138,7 @@ export default function SceneBrowser({ scene, friends, onPick, onShuffle }:Props
             <span className="sceneCopy">
               <small id="hawks-example">Example</small>
               <b>{scenes[id][0]}</b>
-              <em>{hawksLines.join(' ')}</em>
+              <em>Gordon Bombay. Adam Banks. You.</em>
             </span>
           </> : <>
             <ScenePreview id={id}/>
@@ -148,7 +147,7 @@ export default function SceneBrowser({ scene, friends, onPick, onShuffle }:Props
               {done && <Check size={14}/>}
               {number} · {done?'Done':'Next'}
             </i>}
-            {tagline(id) && <span id={'line-'+id} className="sceneLine">{clue?.[1] ?? tagline(id)}</span>}
+            {clue && <span id={'line-'+id} className="sceneLine">{clue[1]}</span>}
           </>}
           {selected && <i className="sceneMark" aria-hidden="true"><Check size={14}/>22</i>}
         </button>

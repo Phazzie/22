@@ -36,7 +36,7 @@ declare
   b constant text := '01000000-0000-4000-8000-000000000002';
   c constant text := '01000000-0000-4000-8000-000000000003';
   token constant text := repeat('A',43);
-  request constant jsonb := jsonb_build_object('id',a,'minute',1342,'scene',68,'receipt',token);
+  request constant jsonb := jsonb_build_object('id',a,'minute',1342,'scene',69,'receipt',token);
   next_request constant jsonb := request || jsonb_build_object('id',b,'minute',0,'scene',0);
   done constant jsonb := request || '{"state":"done","cost":7,"data":"AQIDBA=="}'::jsonb;
   ok constant jsonb := '{"ok":true}';
@@ -66,7 +66,7 @@ begin
   assert public.studio22(guest,'reserve',request - 'receipt')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"receipt":"abc"}')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"id":"abc"}')->>'code' = '400';
-  assert public.studio22(guest,'reserve',request || '{"scene":69}')->>'code' = '400';
+  assert public.studio22(guest,'reserve',request || '{"scene":70}')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"scene":-1}')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"minute":1440}')->>'code' = '400';
   assert public.studio22(guest,'reserve',request || '{"minute":3.2}')->>'code' = '400';
@@ -76,7 +76,7 @@ begin
   assert public.studio22(guest,'reserve',next_request)->>'code' = '409';
   assert public.studio22(own,'reserve',next_request)->>'code' = '402';
   result := public.studio22(guest,'status','{}');
-  assert (result->'jobs'->0) @> '{"scene":68,"minute":1342,"cost":40,"state":"pending"}'::jsonb;
+  assert (result->'jobs'->0) @> '{"scene":69,"minute":1342,"cost":40,"state":"pending"}'::jsonb;
   assert (result->'jobs'->0->>'created')::bigint > 1000000000000;
   assert not (result->'jobs'->0 ?| array['receipt','receipt_hash','proof_hash','principal','ciphertext','data']);
   assert result->>'available' = '0';

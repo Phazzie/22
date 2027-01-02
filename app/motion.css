@@ -1,5 +1,5 @@
 .motion22{--hot:#fc676f;min-width:0}
-.motionStage{isolation:isolate;position:relative;aspect-ratio:1;width:min(100%,max(196px,calc(94dvh - 332px)));background:#080910;margin:auto;overflow:hidden;border-radius:20px;box-shadow:0 0 0 1px #ffffff12}
+.motionStage{isolation:isolate;position:relative;aspect-ratio:1;width:min(100%,max(164px,calc(94dvh - 376px)));background:#080910;margin:auto;overflow:hidden;border-radius:20px;box-shadow:0 0 0 1px #ffffff12}
 .motionStage canvas{width:100%;height:100%;display:block}
 .motionLoading,.motionBusy{display:flex;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#060715d9;font-size:.91rem}
 .motionLoading button{width:auto;padding-inline:20px}
@@ -9,10 +9,13 @@
 .motionTransport input{flex:1;min-width:0;margin:0;accent-color:var(--hot);height:44px}
 .motionTransport button{border-radius:50%;background:#282832;width:44px;height:44px}
 .motionTransport span{font-size:13px;color:#e6e4ea}
-.motionChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.motionChoices button{display:flex;flex-direction:column;gap:6px;min-height:67px;font-size:clamp(12px,3.5vw,14px);font-weight:500;border:1px solid #ffffff1c;border-radius:16px;background:radial-gradient(ellipse at top,#ffffff0c,#0000000c);color:#e6e6ed;white-space:nowrap}
+.motionChoices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.motionChoices button{display:flex;flex-direction:column;gap:4px;padding:4px 0;min-width:0;min-height:54px;font-size:clamp(10.5px,3vw,13px);font-weight:500;border:1px solid #ffffff1c;border-radius:16px;background:radial-gradient(ellipse at top,#ffffff0c,#0000000c);color:#e6e6ed;white-space:nowrap}
 .motionChoices button:nth-child(1){--key:#79e7fc}.motionChoices button:nth-child(2){--key:#fd75c2}.motionChoices button:nth-child(3){--key:#ff757b}.motionChoices button:nth-child(4){--key:#f7c079}
-.motionChoices svg{color:var(--key)}
+.motionChoices button:nth-child(5){--key:#aa91ff}.motionChoices button:nth-child(6){--key:#ff7362}.motionChoices button:nth-child(7){--key:#84eafd}.motionChoices button:nth-child(8){--key:#ff8fde}.motionChoices button:nth-child(9){--key:#ffd288}.motionChoices button:nth-child(10){--key:#85edb0}
+.motionChoices svg{color:var(--key);width:20px;height:20px}
+.motionOpt{display:flex;align-items:center;justify-content:center;gap:8px;color:#f1f0fa;font-size:14px;min-height:44px}
+.motionOpt input{accent-color:var(--hot);width:18px;height:18px}
 .motionChoices button[aria-pressed=true]{border-color:var(--key);color:var(--key);background-color:#29212e;background-color:color-mix(in srgb,var(--key) 12%,transparent)}
 .motionActions{margin-top:10px;display:flex;gap:8px}
 .motionActions button{flex:1;min-width:0;width:auto;font-size:clamp(14px,4vw,17px);font-weight:610;min-height:51px;letter-spacing:-.025em}
@@ -26,7 +29,7 @@
  .motionStage{grid-column:1;grid-row:1/7;width:100%}
  .motion22>:not(.motionStage){grid-column:2}
  .motionTransport,.motionActions{margin:3px 0}
- .motionChoices button{min-height:58px}
+ .motionChoices button{min-height:46px;font-size:11px}
 }
 @media (orientation:landscape) and (max-height:360px) and (min-width:560px){
  .motionActions button{font-size:14px;padding:7px 4px;gap:4px;min-height:45px}

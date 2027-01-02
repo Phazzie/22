@@ -1,15 +1,28 @@
 import {useEffect, useRef, useState} from 'react'
-import {Banknote, Download, Film, ImageDown, Orbit, Paintbrush, Pause, Play, RotateCcw, Share2, Sparkles} from 'lucide-react'
+import {Banknote, Download, Film, ImageDown, Orbit, Paintbrush, Pause, Play, RotateCcw, Share2, Sparkles, Cat, Grid2X2, CloudRain, Ticket, Scissors, Video} from 'lucide-react'
 import {decode} from '../lib/compose'
 import {orbit} from '../lib/fx/orbit'
 import {nova} from '../lib/fx/nova'
 import {ink} from '../lib/fx/ink'
 import {mint} from '../lib/fx/mint'
+import {heist} from '../lib/fx/heist'
+import {vending} from '../lib/fx/vending'
+import {rip} from '../lib/fx/rip'
+import {rain} from '../lib/fx/rain'
+import {contact} from '../lib/fx/contact'
+import {tape} from '../lib/fx/tape'
+import {posterFonts} from '../lib/poster'
 import {canRenderClip,renderClip} from '../lib/fx/export'
 import './motion.css'
 import {lightDevice} from './performance'
 
 const styles=[
+  {name:'Heist',effect:heist,Icon:Cat,poster:.64},
+  {name:'Slot 22',effect:vending,Icon:Ticket,poster:.305},
+  {name:'Rip',effect:rip,Icon:Scissors,poster:.47},
+  {name:'Rain',effect:rain,Icon:CloudRain,poster:.54},
+  {name:'Tape',effect:tape,Icon:Video,poster:.38},
+  {name:'Contact',effect:contact,Icon:Grid2X2,poster:.685},
   {name:'Orbit',effect:orbit,Icon:Orbit,poster:.49},
   {name:'Marker',effect:ink,Icon:Paintbrush,poster:.42},
   {name:'Nova',effect:nova,Icon:Sparkles,poster:.39},
@@ -33,13 +46,14 @@ function canShare(file:File) {
 }
 const describe=(e:unknown)=>e instanceof Error?e.message:'Please try again.'
 
-export default function MotionStudio({data}:{data:string}) {
+export default function MotionStudio({data,original}:{data:string,original?:string}) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const clock=useRef(0)
   const frame=useRef(0)
   const engine=useRef<Effect|null>(null)
   const task=useRef<AbortController|null>(null)
   const [mode,select]=useState(0)
+  const [useOriginal,setUseOriginal]=useState(false)
   const [active,setActive]=useState(false)
   const [playing,setPlaying]=useState(false)
   const [position,seek]=useState(0)
@@ -98,10 +112,11 @@ export default function MotionStudio({data}:{data:string}) {
     document.addEventListener('visibilitychange',suspend)
     motion.addEventListener?.('change',pauseMotion)
     const begin=window.requestAnimationFrame(()=>{
-      void decode(data).then(photo=>{
+      const before = useOriginal && original && style.effect===rip ? decode(original) : undefined
+      void Promise.all([decode(data),before,posterFonts()]).then(([photo,source])=>{
         if(!live)return
         node.width=node.height=lightDevice?360:480
-        engine.current=style.effect(photo)
+        engine.current=style.effect===rip ? rip(photo,source) : style.effect(photo)
         paint(motion.matches?style.poster:0)
         setActive(true)
         if(!motion.matches)play()
@@ -118,7 +133,7 @@ export default function MotionStudio({data}:{data:string}) {
       engine.current=null
       node.width=node.height=0
     }
-  },[data,mode,attempt])
+  },[data,mode,attempt,useOriginal,original])
 
   async function makeVideo(){
     const current=engine.current
@@ -194,11 +209,16 @@ export default function MotionStudio({data}:{data:string}) {
       {styles.map(({Icon,name},i)=><button key={name} aria-pressed={mode===i} disabled={locked}
         onClick={()=>{
           stop()
-          if(mode!==i){setActive(false);setClip(null);select(i)}
+          if(mode!==i){setActive(false);setClip(null);setUseOriginal(false);select(i)}
           else if(active){clock.current=0;play()}
           else retry(n=>n+1)
         }}><Icon size={22}/>{name}</button>)}
     </div>
+    {style.effect===rip && original && <label className="motionOpt">
+      <input type="checkbox" checked={useOriginal} disabled={locked}
+        onChange={event=>{stop();setActive(false);setClip(null);setUseOriginal(event.target.checked)}}/>
+      Include my original photo in Rip
+    </label>}
     {error&&<p role="alert">{error}</p>}
     <div className="motionActions">
       {clip?<>
